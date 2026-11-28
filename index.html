@@ -459,7 +459,7 @@ body:not(.role-admin):not(.role-manager) .st-only{display:none!important}
 .ac-t{border-collapse:collapse;width:100%;max-width:520px;font-size:14px}.ac-t th,.ac-t td{padding:7px 10px;border-bottom:1px solid var(--line);text-align:center}.ac-t th:first-child,.ac-t td:first-child{text-align:left}.ac-t input{width:18px;height:18px}.ac-na{color:var(--muted)}
 body.role-manager:not(.ro) #cr-v-pp [data-cre="newPerson"],body.role-manager:not(.ro) .cr-newp [data-cre],body.role-manager:not(.ro) #cr-eng-btns{display:revert!important}
 /* view-only manager: sees everything, no controls that change anything (the database refuses them too) */
-.ro .cv-pick:not(.hv),.ro .idea .cv-pick,.ro div:has(>label>[data-iwin]),.ro #aw-panel .aw-f,.ro [data-awdel],.ro [data-mvadd],.ro [data-mvdel],.ro #vr-panel .btns,.ro #vr-panel .vr-f,.ro #pend-panel,.ro #inv-panel{display:none!important}
+.ro .cv-pick:not(.hv),.ro .idea .cv-pick,.ro div:has(>label>[data-iwin]),.ro #aw-panel .aw-f,.ro #aw-panel [data-awdel],.ro [data-mvadd],.ro [data-mvdel],.ro #vr-panel .btns,.ro #vr-panel .vr-f,.ro #pend-panel,.ro #inv-panel{display:none!important}
 .ro .cr-accsel,.ro .tg-m input{pointer-events:none;appearance:none;background:transparent;border-style:dashed}
 body.role-manager [data-cree="engEdit"]{display:none!important}
 .cv-list,.cv-list>li{grid-template-columns:minmax(0,1fr)}.cv-list>li,.cv-list>li>*{min-width:0}.cv-list select{max-width:100%}
@@ -513,12 +513,12 @@ li.aw-clash{border-left:4px solid var(--bad);flex-wrap:wrap}.aw-cov{flex:1 1 100
         </div>
 
         <div id="cr-v-home" class="cr-wrap" hidden>
-          <div id="hm-me" class="cr-wrap"></div>
           <div class="cr-panel cr-group" id="wk-sum" hidden></div>
           <div class="cr-panel cr-group" id="vr-panel" hidden></div>
           <div class="cr-panel cr-group" id="aw-panel"></div>
           <div class="cr-panel cr-group" id="pend-panel" hidden></div>
           <div class="cr-panel cr-group" id="inv-panel" hidden></div>
+          <div id="hm-me" class="cr-wrap"></div>
         </div>
         <div id="cr-v-day" class="cr-wrap">
           <div class="cr-panel">
@@ -1030,7 +1030,7 @@ let homeEd=false;
 function homeForm(p){return `<div class="cr-panel cr-group" id="hm-ed"><h3>Edit my training</h3><p class="cr-note" style="padding:0 14px 8px">Tick what you hold. Where a date box shows under a tick it must be filled in. A manager will see that you changed it.</p>
     <div class="cr-train" style="padding:0 14px">${TRAIN.map(t=>{const v=(p.tr||{})[t.k];return `<div class="cr-tr"><label class="tog"><input type="checkbox" data-htk="${t.k}" ${v?'checked':''}>${t.l}</label>${t.done?doneHTML('htd',t,v):''}${t.exp?(t.k==='ins'||t.valid?insExpHTML('hte',v,t.k):`<input type="date" data-hte="${t.k}" value="${v&&v.exp||''}" aria-label="${t.l} expiry date">`):''}</div>${t.k==='ins'?insHTML(v):''}`}).join('')}</div>
     <div class="btns" style="padding:12px 14px 14px"><button class="btn small primary" data-hsave>Save my training</button><button class="btn small" data-hcancel>Cancel</button></div></div>`}
-function renderHome(){const box=g('hm-me');if(!box)return;const p=VIEW.role==='engineer'&&rotaData().people.find(x=>x.id===VIEW.pid);
+function renderHome(){const box=g('hm-me');if(!box)return;const p=VIEW.role!=='viewer'&&VIEW.pid&&rotaData().people.find(x=>x.id===VIEW.pid);
   if(!p){box.innerHTML='';return}
   const rs=[...p.rots].sort((a,b)=>a.s-b.s),now=rs.find(r=>r.s<=TODAY&&r.e>=TODAY),next=rs.find(r=>r.s>TODAY);
   const wk=r=>{const w=Math.max(.5,Math.round((r.e-r.s+1)/3.5)/2);return `${w} wk${w===1?'':'s'}`};
@@ -1862,7 +1862,7 @@ function renderWeek(){const b=g('wk-sum');if(!b)return;if(!(VIEW.role==='admin'|
     <li style="flex-wrap:wrap"><span class="nm">Travel</span><span class="meta" style="flex:1 1 100%;text-align:left">${Object.keys(byDay).length?Object.keys(byDay).map(d=>`<b>${fmtS(+d)}</b>: ${byDay[d].out.length?'out '+esc(byDay[d].out.join(', ')):''}${byDay[d].out.length&&byDay[d].home.length?'; ':''}${byDay[d].home.length?'home '+esc(byDay[d].home.join(', ')):''}`).join('<br>'):'Nobody travels this week.'}</span></li>
     ${row(!need&&!cl,need||cl?[need?`${need} arriving in the next 7 days without a room`:'',cl?`${cl} room double-booking${cl>1?'s':''}`:''].filter(Boolean).join(' · '):'Rooms: everyone arriving has one','acc')}
     ${row(!pend,pend?`${pend} offer${pend>1?'s':''} waiting for an answer`:'No offers waiting','tl')}
-    ${row(!vreq,vreq?`${vreq} request${vreq>1?'s':''} for extra work to answer (below)`:'No requests for extra work')}
+    ${row(!vreq,vreq?`${vreq} request${vreq>1?'s':''} for extra work ${VIEW.ro?'waiting for a manager':'to answer (below)'}`:'No requests for extra work')}
     ${ideasW?row(false,`${ideasW} idea${ideasW>1?'s':''} waiting for a decision`,'ideas'):''}
     ${row(!red.length,red.length?`Red training in the next 30 days: ${esc(red.join('; '))}`:'No red training due in the next 30 days','eng')}</ul>`}
 document.addEventListener('click',e=>{const t=e.target.closest&&e.target.closest('[data-wkgo]');if(t)window.crShow(t.dataset.wkgo)});
@@ -1927,7 +1927,7 @@ function applyRole(){
   if(isAdmin)role=pv==="admin"?"admin":pv==="manager"||pv==="mview"?"manager":pv==="viewer"?"viewer":me?"engineer":"viewer";
   else role=SB.role==="manager"||SB.role==="manager_view"?"manager":SB.role==="engineer"&&SB.pid?"engineer":"viewer";
   const ro=role==="manager"&&(isAdmin?pv==="mview":SB.role==="manager_view");
-  VIEW={role,pid:role==="engineer"?me:"",ro};
+  VIEW={role,pid:role==="engineer"?me:(role==="manager"||role==="admin")?(SB.pid||""):"",ro};/* managers and you are engineers too: pid is your own record */
   document.body.className="role-"+role+(ro?" ro":"");
   const show=shownTabs(role),hide=["home","day","tl","pp","eng","acc","ideas","set"].filter(t=>!show.includes(t));
   document.querySelectorAll("[data-crv]").forEach(b=>b.classList.toggle("crv-off",hide.includes(b.dataset.crv)));document.body.classList.toggle("no-day",!show.includes("day"));renderAccess();

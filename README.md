@@ -73,7 +73,7 @@ Accommodation is keyed by rotation id. A stay runs from the travel-out night to 
 |---|---|
 | Owner | Everything, and can't be demoted or removed. The first person ever to sign in. |
 | Admin | Everything except change the owner. |
-| Manager | A Home tab with this week's summary, requests for extra work, dates engineers can't work, people waiting to be let in and invites. See all rotations, training and accommodation. Add engineers, change rotations and accommodation, make offers, accept or decline requests for extra work, decide ideas, and let new engineers in. Can't open Settings, change levels or see the history. |
+| Manager | A Home tab with this week's summary, requests for extra work, dates engineers can't work, people waiting to be let in and invites; below that, if their sign-in is linked to an engineer record, the same Home sections an engineer has (their rotations, rooms, training, extra work, dates they can't work). The owner and admins get these too. See all rotations, training and accommodation. Add engineers, change rotations and accommodation, make offers, accept or decline requests for extra work, decide ideas, and let new engineers in. Can't open Settings, change levels or see the history. |
 | Manager (view only) | Sees everything a manager sees, including their Home tab, but can't change anything: no accepting requests, letting people in, inviting or editing. Only you (owner or admin) can give this level. |
 | Engineer | See their own Home, training and accommodation, plus everyone's rotations for about 3 months (timeline). Edit their own training, ask for extra work (and see the answer), add dates they can't work, answer offers, suggest and vote on ideas. |
 | Viewer | The 3-month timeline only. |
@@ -131,7 +131,7 @@ The tests run against a **local Postgres 16**. `tests/shim.sql` stands in for th
 
 ```bash
 pip install psycopg2-binary           # once
-python3 tests/rls_test.py             # rebuilds a local "crew" database and checks every access rule (expects PASS 99 FAIL 0)
+python3 tests/rls_test.py             # rebuilds a local "crew" database and checks every access rule (expects PASS 102 FAIL 0)
 ```
 
 The end-to-end test runs the real page in Playwright against `tests/mockrest.py`, a small stand-in for Supabase's REST and sign-in endpoints backed by the same local database:
@@ -143,7 +143,7 @@ python3 tests/mockrest.py 8787 &
 node tests/e2e.js path/to/backup.json      # a backup downloaded from the app (Settings › Backup)
 ```
 
-The e2e test checks the sign-in screens, restoring a backup and reloading it, invites, and that an engineer is linked and sees only their own data. It also covers training saves, refused writes, a manager getting in, making an offer and the engineer accepting it, ideas and votes, letting someone in, the owner linking their record, pre-set levels, the manager Home tab, a view-only manager (sees everything, no edit controls, changes refused), requests for extra work (accept, decline with a reason, the engineer seeing the answer), and that a manager can't promote themself (expects PASS 78 FAIL 0).
+The e2e test checks the sign-in screens, restoring a backup and reloading it, invites, and that an engineer is linked and sees only their own data. It also covers training saves, refused writes, a manager getting in, making an offer and the engineer accepting it, ideas and votes, letting someone in, the owner linking their record, pre-set levels, the manager Home tab, a view-only manager (sees everything, no edit controls, changes refused), requests for extra work (accept, decline with a reason, the engineer seeing the answer), and that a manager can't promote themself (expects PASS 82 FAIL 0).
 
 Backups contain engineers' personal data: keep them out of the repo (`*.json` backups are not to be committed).
 

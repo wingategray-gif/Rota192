@@ -125,6 +125,11 @@ ok(as_(mv,"update settings set value='true' where key='ideaWin'",fetch=False)==0
 ok(as_(mv,"select count(*) from log")[0][0]==0,"view-only manager can't read history")
 adm("insert into vols(id,person_id,data) values ('v9','p1','{}')")
 ok(as_(mv,"select count(*) from vols")[0][0]==1 and as_(mv,"update vols set data='{}' where id='v9'",fetch=False)==0,"view-only manager sees requests but can't answer")
+adm("update members set person_id='p2' where user_id=%s",mv)
+ok(as_(mv,"insert into vols(id,person_id,data) values ('v8','p2','{}')",fetch=False)==1,"view-only manager asks for extra work on own record")
+ok(as_(mv,"update training set tr='{\"vca\":{\"exp\":\"2029-01-01\"}}' where person_id='p2'",fetch=False)==1,"view-only manager edits own training")
+ok(as_(mv,"update training set tr='{}' where person_id='p1'",fetch=False)==0,"view-only manager still can't edit others' training")
+adm("update members set person_id=null where user_id=%s",mv)
 ok("ERR" in str(as_(mgr,"update members set role='manager_view' where user_id=%s",craig,fetch=False)),"manager can't make view-only managers")
 ok("ERR" in str(as_(mgr,"update people_private set level='manager_view' where person_id='p3'",fetch=False)),"manager can't pre-set a view-only manager")
 # offers: staff make, engineer answers via function

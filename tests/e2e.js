@@ -122,6 +122,7 @@ await nw.click('#gt-check');await nw.waitForTimeout(1500);ok(/engineer/i.test(aw
 const ed=B.rota.people.find(p=>p.name==='Edward Wingate Gray');await own.reload();await own.waitForTimeout(1500);await own.click('[data-crv="set"]');
 await own.selectOption('#acct-panel select[aria-label="Engineer record for edward@example.com"]',ed.id);await own.waitForTimeout(1500);
 ok(sql("select role||'/'||person_id from members where email='edward@example.com'")==='owner/'+ed.id,'owner links to own record, stays owner');
+await own.reload();await own.waitForTimeout(1500);await own.click('[data-crv="home"]');ok(/My rotations/i.test(await own.$eval('#cr-v-home',e=>e.innerText)),'owner Home shows their own rotations too');
 // a manager can't reach the accounts table to raise themselves
 const r2=await mg.evaluate(async()=>{const {error,count}=await sb.from('members').update({role:'admin'},{count:'exact'}).eq('user_id',SB.uid);return error?error.message:String(count)});console.log('manager self-promote:',r2);ok(/Managers can only|0/.test(r2),'manager cannot make themself admin');
 // set a level before someone has signed in
@@ -146,6 +147,11 @@ await nw.click('[data-crv="acc"]');ok(await nw.$eval('.cr-accsel',e=>getComputed
 const rid=sql(`select id from rotations where person_id='${vwm.id}' order by s desc limit 1`),re0=sql(`select e from rotations where id='${rid}'`);
 await nw.evaluate(rid=>{const rd=clone(R);for(const p of rd.people)for(const r of p.rots)if(r.id===rid)r.note='changed';R=rd;saveR()},rid);await nw.waitForTimeout(1500);
 ok(/permission/.test(await toast(nw)),'view-only change refused: '+await toast(nw));ok(sql(`select coalesce(note,'') from rotations where id='${rid}'`)!=='changed','database unchanged');
+await nw.click('[data-crv="home"]');await nw.waitForTimeout(200);const nh=await nw.$eval('#cr-v-home',e=>e.innerText);ok(/My rotations/i.test(nh)&&/My training/i.test(nh)&&/I can do extra/i.test(nh),'view-only manager has their own engineer sections on Home');
+await nw.selectOption('#hv-kind','dates');const iso2=d=>nw.evaluate(d=>new Date(Date.UTC(2026,9,1+d)).toISOString().slice(0,10),d);await nw.fill('#hv-from',await iso2(X0+90));await nw.fill('#hv-to',await iso2(X0+100));await nw.click('[data-vadd]');await nw.waitForTimeout(1500);
+ok(sql(`select count(*) from vols where person_id='${vwm.id}'`)==='1','view-only manager asks for extra work for themself');
+await nw.click('[data-hedit]');await nw.waitForTimeout(150);{const c=await nw.$('#hm-ed [data-htk="vca"]');if(c&&!(await c.isChecked()))await c.check();const v=await nw.$('#hm-ed [data-hte="vca"]');if(v)await v.fill('2030-02-01')}
+await nw.click('#hm-ed [data-hsave]');await nw.waitForTimeout(1500);ok(/2030-02-01/.test(sql(`select tr::text from training where person_id='${vwm.id}'`)),'view-only manager saves own training');
 await nw.setViewportSize({width:390,height:900});await nw.click('[data-crv="home"]');await nw.waitForTimeout(200);ok(await nw.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'view-only Home fits a phone');await nw.screenshot({path:(process.env.SHOTS||'/tmp')+'/ro-home.png',fullPage:true});
 await mg.setViewportSize({width:390,height:900});await mg.click('[data-crv="home"]');await mg.waitForTimeout(200);await mg.screenshot({path:(process.env.SHOTS||'/tmp')+'/mgr-home.png',fullPage:true});
 // phone layout of the gate
