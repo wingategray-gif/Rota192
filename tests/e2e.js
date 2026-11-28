@@ -43,7 +43,7 @@ await own.fill('#cre-email','Craig@Example.com');await own.click('#cr-edit [data
 ok(sql(`select email from people_private where person_id='${craig.id}'`)==='craig@example.com','engineer email saved (lower case)');
 // invite panel lists Craig until he signs in
 await own.reload();await own.waitForTimeout(1500);await own.click('[data-crv="home"]');
-const inv=await own.$eval('#inv-panel',e=>e.hidden?'HIDDEN':e.innerText);ok(/Craig Allen/.test(inv)&&/craig@example.com/.test(inv),'invite panel lists engineer with email');
+const inv=await own.$eval('#inv-panel',e=>e.hidden?'HIDDEN':e.innerText);ok(/Craig Allen/.test(inv)&&(await own.$$eval('#inv-panel [data-ive]',e=>e.map(x=>x.value))).includes('craig@example.com'),'invite panel lists engineer with email');
 ok(/Craig Barton/.test(await own.$eval('#inv-panel',e=>{e.querySelectorAll('details').forEach(d=>d.open=true);return e.innerText})),'engineers marked not available are listed for invites too');
 const href=await own.$eval('#inv-panel li a.btn',e=>e.getAttribute('href'));ok(/^mailto:craig%40example.com\?subject=/.test(href)&&/Rota192|index.html/.test(decodeURIComponent(href)),'invite opens an email with the link');
 console.log('invite body:',decodeURIComponent(href.split('body=')[1]).split('\n').slice(0,6).join(' / '));
@@ -135,6 +135,23 @@ await own.click('[data-crv="set"]');const pl=await own.$('[data-plv]');ok(!!pl,'
 const plid=await own.$eval('[data-plv]',e=>e.dataset.plv);await own.selectOption(`[data-plv="${plid}"]`,'manager');await own.waitForTimeout(1500);
 const kem=sql(`select email from people_private where person_id='${plid}'`);ok(sql(`select level from people_private where person_id='${plid}'`)==='manager','pre-set level saved');
 const kp=await user(kem);ok(/manager/i.test(await kp.$eval('#rolebar',e=>e.innerText)),'pre-set manager gets manager on first sign-in');
+// managers invite: add an email to an engineer, set their level, and invite someone not on the rota
+await mg.reload();await mg.waitForTimeout(1500);await mg.click('[data-crv="home"]');
+const noE=await mg.$('#inv-noe');ok(!!noE,'manager sees engineers with no email');
+if(noE){await mg.click('#inv-noe summary');const inp=await mg.$('#inv-noe [data-ive]');const pid=await inp.getAttribute('data-ive');await inp.fill('newbie@example.com');await inp.press('Tab');await mg.waitForTimeout(1500);
+  ok(sql(`select email from people_private where person_id='${pid}'`)==='newbie@example.com','manager saves an engineer\'s email from the invite list');
+  await mg.selectOption(`[data-ivl="${pid}"]`,'viewer');await mg.waitForTimeout(1500);ok(sql(`select level from people_private where person_id='${pid}'`)==='viewer','manager sets their level before they sign in');
+  ok(!(await mg.$$eval(`[data-ivl="${pid}"] option`,o=>o.filter(x=>!x.disabled).map(x=>x.value))).includes('manager'),'manager can\'t give the full manager level');
+  const nb=await user('newbie@example.com');ok(/viewer/i.test(await nb.$eval('#rolebar',e=>e.innerText)),'they sign in at that level');}
+await mg.fill('#inv-x-e','office@example.com');await mg.selectOption('#inv-x-l','manager_view');await mg.click('[data-invx]');await mg.waitForTimeout(1500);
+ok(sql("select level from invites where email='office@example.com'")==='manager_view','manager invites someone not on the rota');
+const ofc=await user('office@example.com');ok(/view only/i.test(await ofc.$eval('#rolebar',e=>e.innerText)),'office invite signs in as view-only manager');
+ok(sql("select count(*) from invites where email='office@example.com'")==='0','used invite cleared');
+// someone waiting can be let in as a viewer without an engineer record
+const wv=await user('waiter@example.com');await mg.reload();await mg.waitForTimeout(1500);await mg.click('[data-crv="home"]');
+const wid=sql("select user_id from members where email='waiter@example.com'");await mg.selectOption(`[data-pndl="${wid}"]`,'viewer');await mg.click(`[data-pndgo="${wid}"]`);await mg.waitForTimeout(1500);
+ok(sql("select role||'/'||coalesce(person_id,'none') from members where email='waiter@example.com'")==='viewer/none','manager lets someone in as a viewer');
+await mg.setViewportSize({width:390,height:900});await mg.waitForTimeout(200);ok(await mg.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'invite panel fits a phone');await (await mg.$('#inv-panel')).screenshot({path:(process.env.SHOTS||'/tmp')+'/inv.png'});await mg.setViewportSize({width:1100,height:900});
 // a view-only manager sees what a manager sees but has nothing to change things with
 const vwm=B.rota.people.find(p=>p.name==='Steven Mennell');await own.click('[data-crv="set"]');
 await own.selectOption('#acct-panel select[aria-label="Level for steve.m@example.com"]','manager_view');await own.waitForTimeout(1500);

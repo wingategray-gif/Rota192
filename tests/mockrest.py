@@ -6,7 +6,7 @@ from urllib.parse import urlparse, parse_qsl
 import psycopg2, psycopg2.extras
 import os
 DSN = os.environ.get("CREW_TEST_DSN", "dbname=crew user=postgres host=/var/run/postgresql")
-PK = {"members": ["user_id"], "people": ["id"], "people_private": ["person_id"], "rotations": ["id"], "training": ["person_id"],
+PK = {"members": ["user_id"], "invites": ["email"], "people": ["id"], "people_private": ["person_id"], "rotations": ["id"], "training": ["person_id"],
       "away": ["id"], "accom": ["key"], "settings": ["key"], "offers": ["id"], "vols": ["id"], "ideas": ["id"],
       "idea_votes": ["idea_id", "user_id"], "log": ["id"]}
 JSONCOLS = {"tr", "data", "value"}

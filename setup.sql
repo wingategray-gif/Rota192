@@ -39,6 +39,17 @@ create or replace function public.sees_all() returns boolean
 create or replace function public.is_admin() returns boolean
   language sql stable security definer set search_path = public
   as $$ select coalesce(public.my_role() in ('owner','admin'), false) $$;
+-- people invited who aren't on the rota (a viewer, or a view-only manager from the office):
+-- they get this level when they first sign in with this email
+create table if not exists public.invites (
+  email   text primary key,
+  level   text not null default 'viewer' check (level in ('admin','manager','manager_view','engineer','viewer')),
+  by_user uuid default auth.uid(),
+  at      timestamptz not null default now()
+);
+-- the levels a manager may hand out; you (owner/admin) can give any
+create or replace function public.can_give(lvl text) returns boolean
+  language sql stable as $$ select public.is_admin() or (public.is_staff() and lvl in ('engineer','viewer','manager_view')) $$;
 -- day number used by the rota (0 = 1 Oct 2026)
 create or replace function public.day_idx() returns integer
   language sql stable as $$ select (current_date - date '2026-10-01') $$;
@@ -143,12 +154,13 @@ alter table public.vols           enable row level security;
 alter table public.ideas          enable row level security;
 alter table public.idea_votes     enable row level security;
 alter table public.log            enable row level security;
+alter table public.invites        enable row level security;
 
 -- clear any earlier copies of the rules so this script can be run again safely
 do $$ declare p record; begin
   for p in select policyname, tablename from pg_policies where schemaname = 'public'
     and tablename in ('members','people','people_private','rotations','training','away','accom',
-                      'settings','offers','vols','ideas','idea_votes','log') loop
+                      'settings','offers','vols','ideas','idea_votes','log','invites') loop
     execute format('drop policy %I on public.%I', p.policyname, p.tablename);
   end loop;
 end $$;
@@ -239,6 +251,12 @@ create policy vote_del  on public.idea_votes for delete using (user_id = auth.ui
 create policy log_read on public.log for select using (public.is_admin());
 create policy log_add  on public.log for insert with check (public.is_member());
 
+-- invites for people not on the rota: you and managers (managers only for the levels they can give)
+create policy inv_read on public.invites for select using (public.is_staff());
+create policy inv_add  on public.invites for insert with check (public.can_give(level));
+create policy inv_edit on public.invites for update using (public.can_give(level)) with check (public.can_give(level));
+create policy inv_del  on public.invites for delete using (public.can_give(level));
+
 -------------------------------------------------------------------------------
 -- 4. Triggers: who is who
 -------------------------------------------------------------------------------
@@ -254,6 +272,15 @@ begin
   end if;
   select person_id, level into pid, lvl from public.people_private
     where lower(email) = lower(new.email) and email <> '' limit 1;
+  if pid is null then
+    select level into lvl from public.invites where email = lower(new.email);
+    if lvl is not null then
+      insert into public.members(user_id, email, role) values (new.id, coalesce(new.email,''), lvl)
+        on conflict (user_id) do nothing;
+      delete from public.invites where email = lower(new.email);
+      return new;
+    end if;
+  end if;
   insert into public.members(user_id, email, person_id, role)
     values (new.id, coalesce(new.email,''), pid, case when pid is null then 'pending' else coalesce(lvl,'engineer') end)
     on conflict (user_id) do nothing;
@@ -272,16 +299,29 @@ begin
   end if;
   return new;
 end $$;
+-- an invite for someone already waiting lets them straight in
+create or replace function public.on_invite() returns trigger
+  language plpgsql security definer set search_path = public as $$
+begin
+  new.email := lower(trim(new.email));
+  if exists (select 1 from public.members where role = 'pending' and lower(email) = new.email) then
+    update public.members set role = new.level where role = 'pending' and lower(email) = new.email;
+  end if;
+  return new;
+end $$;
+drop trigger if exists crew_on_invite on public.invites;
+create trigger crew_on_invite before insert or update on public.invites for each row execute function public.on_invite();
+
 drop trigger if exists crew_on_person_email on public.people_private;
 create trigger crew_on_person_email after insert or update on public.people_private
   for each row execute function public.on_person_email();
 
--- only you (owner/admin) can set someone up ahead of time as a manager (either kind) or admin
+-- managers can set someone up ahead of time as an engineer, viewer or view-only manager; only you (owner/admin) as a manager or admin
 create or replace function public.guard_level() returns trigger
   language plpgsql security definer set search_path = public as $$
 begin
   if auth.uid() is null then return new; end if;
-  if new.level in ('admin','manager','manager_view') and (tg_op = 'INSERT' or new.level is distinct from old.level) and not public.is_admin() then
+  if new.level in ('admin','manager') and (tg_op = 'INSERT' or new.level is distinct from old.level) and not public.is_admin() then
     raise exception 'Only the owner or an admin can give someone manager or admin access';
   end if;
   return new;
@@ -290,7 +330,8 @@ drop trigger if exists crew_guard_level on public.people_private;
 create trigger crew_guard_level before insert or update on public.people_private
   for each row execute function public.guard_level();
 
--- level changes: nobody can make or unmake the owner; managers can only let pending people in as engineers
+-- level changes: nobody can make or unmake the owner; managers can only move people between
+-- waiting, engineer, viewer and view-only manager
 create or replace function public.guard_members() returns trigger
   language plpgsql security definer set search_path = public as $$
 begin
@@ -301,8 +342,9 @@ begin
   if new.role = 'owner' and old.role <> 'owner' then
     raise exception 'There can only be one owner';
   end if;
-  if public.my_role() = 'manager' and not (old.role in ('pending','engineer') and new.role in ('pending','engineer')) then
-    raise exception 'Managers can only let new engineers in';
+  if public.my_role() = 'manager' and not (old.role in ('pending','engineer','viewer','manager_view')
+                                            and new.role in ('pending','engineer','viewer','manager_view')) then
+    raise exception 'Managers can only give the engineer, viewer or view-only manager levels';
   end if;
   new.email := old.email;
   return new;

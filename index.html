@@ -486,6 +486,8 @@ li.aw-clash{border-left:4px solid var(--bad);flex-wrap:wrap}.aw-cov{flex:1 1 100
 .gt-note{font-size:13.5px;color:var(--muted)}.linkbtn{border:0;background:none;color:var(--steel);font:inherit;cursor:pointer;padding:0;text-decoration:underline}
 .acct li .nm{flex:1 1 220px}
 #inv-panel a.btn{text-decoration:none}
+#inv-panel .inv-r{flex-wrap:wrap;row-gap:6px}#inv-panel .inv-r .nm{flex:1 1 140px;min-width:0}#inv-panel .inv-r .nm small{display:block;font-weight:400;color:var(--muted)}#inv-panel .inv-r input{flex:2 1 200px;min-width:0;width:auto}#inv-panel .inv-r select,#pend-panel select{width:auto;max-width:100%}
+#inv-panel .inv-x input{flex:1 1 220px;min-width:0}
 </style></head><body>
 <div id="gate" hidden></div>
 <div class="app" id="app" hidden>
@@ -716,6 +718,7 @@ async function loadAll(){
   R=normRota(rd)||{people:[]};
   A=normAccom({assign:Object.fromEntries(D.accom.map(x=>[x.key,x.data])),hotel:S.hotel||"Holiday Inn Express Deventer",hotels:S.hotels||[]});
   if(D.members)SB.members=D.members;
+  if(["owner","admin","manager"].includes(SB.role)&&typeof loadInvites==="function")await loadInvites();
   snap=rowsOf(R,A);if(window.histSnap)window.histSnap();return true}
 function scheduleReload(ms=700){clearTimeout(reloadT);reloadT=setTimeout(async()=>{if(syncing||timers.sync){scheduleReload(500);return}
   if(document.querySelector("#cr-edit:not([hidden]) input:focus, .cr-mx.editing")){scheduleReload(3000);return}
@@ -2012,8 +2015,8 @@ function renderAccounts(){const b=$("#acct-panel"),pb=$("#pend-panel");if(!b&&!p
     return `<option value="${p.id}"${p.id===sel?" selected":""}${taken?" disabled":""}>${p.no} ${esc(p.name)}${taken?" (has a login)":""}</option>`}).join("");
   const pend=ms.filter(m=>m.role==="pending");
   if(pb){pb.hidden=!staff||!pend.length;pb.innerHTML=pb.hidden?"":`<h3>Waiting to be let in · ${pend.length}</h3>
-    <p class="cr-note" style="padding:0 14px 8px">These people signed in with an email that isn't on anyone's record. Pick who they are to let them in as that engineer. Their email is then saved on the record.</p>
-    <ul class="cr-list">${pend.map(m=>`<li style="flex-wrap:wrap"><span class="nm">${esc(m.email)}</span><select data-pnd="${m.user_id}" aria-label="Who is ${esc(m.email)}" style="width:auto;flex:1 1 200px">${popts("")}</select><button class="btn small primary" data-pndgo="${m.user_id}">Let in</button></li>`).join("")}</ul>`}
+    <p class="cr-note" style="padding:0 14px 8px">These people signed in with an email that isn't on anyone's record. Pick who they are and their level, then Let in. Their email is saved on the record. Someone not on the rota (from the office, say) can be let in as a Viewer or Manager (view only) without picking an engineer.</p>
+    <ul class="cr-list">${pend.map(m=>`<li style="flex-wrap:wrap"><span class="nm">${esc(m.email)}</span><select data-pnd="${m.user_id}" aria-label="Who is ${esc(m.email)}" style="width:auto;flex:1 1 200px">${popts("")}</select><select data-pndl="${m.user_id}" aria-label="Level for ${esc(m.email)}" style="width:auto">${lvOpts("engineer",giveLv())}</select><button class="btn small primary" data-pndgo="${m.user_id}">Let in</button></li>`).join("")}</ul>`}
   if(!b)return;if(!isAdmin){b.innerHTML="";return}
   const LV=["admin","manager","manager_view","engineer","viewer","pending"];
   b.innerHTML=`<div class="cr-accbar"><h3>Sign-in accounts · ${ms.length}</h3></div>
@@ -2031,10 +2034,11 @@ document.addEventListener("change",async e=>{const t=e.target;if(!t.dataset||!(t
   toast(error?"Couldn't change it: "+errText(error):upd.role==="engineer"&&!(SB.members.find(m=>m.user_id===id)||{}).person_id?"Saved. Now pick which engineer they are.":"Saved",5000);
   await loadAll();renderAll()});
 document.addEventListener("click",async e=>{const t=e.target;if(!t.dataset||!t.dataset.pndgo)return;
-  const id=t.dataset.pndgo,sel=document.querySelector(`[data-pnd="${id}"]`),pid=sel&&sel.value,m=SB.members.find(x=>x.user_id===id);if(!pid){toast("Pick who they are first");return}
-  const {error}=await sb.from("members").update({role:"engineer",person_id:pid}).eq("user_id",id);if(error){toast("Couldn't let them in: "+errText(error),6000);return}
+  const id=t.dataset.pndgo,sel=document.querySelector(`[data-pnd="${id}"]`),pid=sel&&sel.value,lvS=document.querySelector(`[data-pndl="${id}"]`),lv=lvS?lvS.value:"engineer",m=SB.members.find(x=>x.user_id===id);
+  if(!pid&&lv==="engineer"){toast("Pick which engineer they are, or give them a level that doesn't need one");return}
+  const {error}=await sb.from("members").update({role:lv,person_id:pid||null}).eq("user_id",id);if(error){toast("Couldn't let them in: "+errText(error),6000);return}
   if(m){const p=((R&&R.people)||[]).find(x=>x.id===pid);if(p&&!p.email)await sb.from("people_private").upsert({person_id:pid,email:m.email.toLowerCase()})}
-  toast("Let in as "+(((R&&R.people)||[]).find(x=>x.id===pid)||{}).name);await loadAll();renderAll()});
+  toast(pid?"Let in as "+(((R&&R.people)||[]).find(x=>x.id===pid)||{}).name+(lv!=="engineer"?" ("+LVL[lv]+")":""):"Let in as "+LVL[lv]);await loadAll();renderAll()});
 /* ---------- inviting engineers: a ready-made email from your own mail app ---------- */
 const appUrl=()=>location.origin+location.pathname;
 const first=n=>String(n||"").trim().split(/\s+/)[0]||"";
@@ -2054,15 +2058,50 @@ Any problems, let me know.
 ${me}`}
 const INV_SUBJ="Crew rota: your sign-in";
 const mailto=(to,body,bcc)=>`mailto:${bcc?"":encodeURIComponent(to)}?${bcc?"bcc="+encodeURIComponent(to)+"&":""}subject=${encodeURIComponent(INV_SUBJ)}&body=${encodeURIComponent(body)}`;
+/* levels you can hand out: you any; managers engineer, viewer or view-only manager (setup.sql checks this too) */
+const giveLv=()=>isAdmin?["admin","manager","manager_view","engineer","viewer"]:["engineer","viewer","manager_view"];
+const lvOpts=(cur,list)=>(list.includes(cur)?list:[cur,...list]).map(k=>`<option value="${k}"${k===cur?" selected":""}${list.includes(k)?"":" disabled"}>${LVL[k]}</option>`).join("");
+const EMAIL_OK=v=>/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v);
+async function loadInvites(){const r=await sb.from("invites").select("*").order("at");SB.invites=r.error?null:(r.data||[])}
+let invSig="",invNoE=false;
 function renderInvites(){const b=$("#inv-panel");if(!b)return;
-  const staff=["owner","admin","manager"].includes(SB.role)&&(VIEW.role==="admin"||VIEW.role==="manager")&&!VIEW.ro;if(!staff){b.hidden=true;b.innerHTML="";return}
-  const linked=new Set((SB.members||[]).filter(m=>m.person_id&&m.role!=="pending").map(m=>m.person_id));
-  const ppl=((R&&R.people)||[]).slice()/* unavailable engineers are invited too */,todo=ppl.filter(p=>p.email&&!linked.has(p.id)),noEmail=ppl.filter(p=>!p.email&&!linked.has(p.id)),done=ppl.filter(p=>linked.has(p.id)).length;
+  const staff=["owner","admin","manager"].includes(SB.role)&&(VIEW.role==="admin"||VIEW.role==="manager")&&!VIEW.ro;if(!staff){b.hidden=true;b.innerHTML="";invSig="";return}
+  const ms=SB.members||[],linked=new Set(ms.filter(m=>m.person_id&&m.role!=="pending").map(m=>m.person_id)),signed=new Set(ms.map(m=>(m.email||"").toLowerCase()));
+  const ppl=((R&&R.people)||[]).slice().sort((x,y)=>x.no-y.no)/* engineers marked not available are invited too */,todo=ppl.filter(p=>!linked.has(p.id));
+  const withE=todo.filter(p=>p.email),noE=todo.filter(p=>!p.email),out=(SB.invites||[]).filter(i=>!signed.has(i.email));
+  const sig=JSON.stringify([todo.map(p=>[p.id,p.no,p.name,p.email,p.level,p.na]),out,SB.invites===null,ppl.length,isAdmin]);if(sig===invSig&&b.innerHTML)return;invSig=sig;
+  const row=p=>`<li class="inv-r"><span class="no">${p.no}</span><span class="nm">${esc(p.name)}${p.na?'<small>Not available for the rota</small>':''}</span>
+    <input type="email" data-ive="${p.id}" value="${esc(p.email||"")}" placeholder="Email" aria-label="Email for ${esc(p.name)}" autocomplete="off">
+    <select data-ivl="${p.id}" aria-label="Level for ${esc(p.name)} when they sign in">${lvOpts(p.level||"engineer",giveLv())}</select>
+    ${p.email?`<a class="btn small" href="${mailto(p.email,inviteText(p))}">Send invite</a><button class="btn small" data-invcopy="${p.id}">Copy message</button>`:""}</li>`;
+  const xl=giveLv().filter(k=>k!=="engineer");
   b.hidden=false;
-  b.innerHTML=`<div class="cr-accbar"><h3>Invite engineers</h3>${todo.length>1?`<a class="btn small primary" href="${mailto(todo.map(p=>p.email).join(","),inviteText(null),true)}">Invite all ${todo.length} not signed in</a>`:""}</div>
-    <p class="cr-note" style="padding:0 14px 8px">${done} signed in · ${todo.length} to invite · ${noEmail.length} without an email yet. "Send invite" opens your own email app with the message ready to check and send. Once they sign in with that email they're linked to their record automatically.</p>
-    ${todo.length?`<ul class="cr-list">${todo.map(p=>`<li style="flex-wrap:wrap"><span class="no">${p.no}</span><span class="nm">${esc(p.name)}</span><span class="meta" style="flex:1 1 180px;text-align:left">${esc(p.email)}</span><a class="btn small" href="${mailto(p.email,inviteText(p))}">Send invite</a><button class="btn small" data-invcopy="${p.id}">Copy message</button></li>`).join("")}</ul>`:`<p class="cr-off">${noEmail.length?"Add emails with Edit on each engineer on the Rotas tab, then invite them from here.":"Everyone with an email has signed in."}</p>`}
-    ${noEmail.length?`<details class="cr-more" style="border-top:1px solid var(--line)"><summary style="padding:10px 14px">No email yet · ${noEmail.length}</summary><p class="cr-off">${noEmail.map(p=>esc(p.no+" "+p.name)).join(", ")}</p></details>`:""}`}
+  b.innerHTML=`<div class="cr-accbar"><h3>Invite people</h3>${withE.length>1?`<a class="btn small primary" href="${mailto(withE.map(p=>p.email).join(","),inviteText(null),true)}">Invite all ${withE.length} not signed in</a>`:""}</div>
+    <p class="cr-note" style="padding:0 14px 8px">${ppl.length-todo.length} signed in · ${withE.length} to invite · ${noE.length} without an email yet. Type an email next to someone to save it on their record, and pick the level they get when they first sign in. "Send invite" opens your own email app with the message ready to check and send.</p>
+    ${withE.length?`<ul class="cr-list">${withE.map(row).join("")}</ul>`:`<p class="cr-off">${noE.length?"Add emails under No email yet, then invite them from here.":"Everyone on the rota has signed in."}</p>`}
+    ${noE.length?`<details class="cr-more" id="inv-noe"${invNoE?" open":""} style="border-top:1px solid var(--line)"><summary style="padding:10px 14px">No email yet · ${noE.length}</summary><ul class="cr-list">${noE.map(row).join("")}</ul></details>`:""}
+    <h3 style="border-top:1px solid var(--line)">Someone not on the rota</h3>
+    ${SB.invites===null?`<p class="cr-note" style="padding:0 14px 14px">Run the latest setup.sql in Supabase to invite people who aren't on the rota.</p>`:`
+    <p class="cr-note" style="padding:0 14px 8px">For example someone from the office who only needs to look. They get this level when they first sign in with this email.</p>
+    ${out.length?`<ul class="cr-list">${out.map(i=>`<li class="inv-r"><span class="nm">${esc(i.email)}</span><span class="meta">${esc(LVL[i.level]||i.level)}</span><a class="btn small" href="${mailto(i.email,inviteText(null))}">Send again</a>${xl.includes(i.level)?`<button class="btn small" data-invdel="${esc(i.email)}">Remove</button>`:""}</li>`).join("")}</ul>`:""}
+    <div class="cv-pick hv inv-x" style="padding:0 14px 14px"><input type="email" id="inv-x-e" placeholder="Their email" aria-label="Email of someone not on the rota" autocomplete="off"><select id="inv-x-l" aria-label="Their level">${lvOpts("viewer",xl)}</select><button class="btn small primary" data-invx>Save and send invite</button></div>`}`}
+document.addEventListener("toggle",e=>{if(e.target.id==="inv-noe")invNoE=e.target.open},true);
+document.addEventListener("change",e=>{const t=e.target;if(!t.dataset||!(t.dataset.ive||t.dataset.ivl))return;
+  const rd=clone(R),p=rd.people.find(x=>x.id===(t.dataset.ive||t.dataset.ivl));if(!p)return;
+  if(t.dataset.ivl){if(!giveLv().includes(t.value)){t.value=p.level||"engineer";return}p.level=t.value;if(p.email===undefined)p.email="";R=rd;saveR();toast(`${p.name} will be ${/^[AEIOU]/.test(LVL[t.value])?"an":"a"} ${LVL[t.value]} when they sign in`,4000);return}
+  const v=t.value.trim().toLowerCase();
+  if(v&&!EMAIL_OK(v)){toast("That email address doesn't look right");t.value=p.email||"";return}
+  if(v&&rd.people.some(x=>x!==p&&(x.email||"").toLowerCase()===v)){toast("Another engineer already has that email");t.value=p.email||"";return}
+  p.email=v;R=rd;saveR();toast(v?`Saved ${p.name}'s email. Send the invite when you're ready.`:`Removed ${p.name}'s email`,4000)});
+document.addEventListener("click",async e=>{const t=e.target;if(!t.closest)return;
+  if(t.closest("[data-invx]")){const em=($("#inv-x-e").value||"").trim().toLowerCase(),lv=$("#inv-x-l").value;
+    if(!EMAIL_OK(em)){toast("Type their email first");return}
+    const p=((R&&R.people)||[]).find(x=>(x.email||"").toLowerCase()===em);if(p){toast(`That's ${p.name}'s email. Invite them from their row above.`,5000);return}
+    if((SB.members||[]).some(m=>(m.email||"").toLowerCase()===em&&m.role!=="pending")){toast("They've already signed in. Change their level in Settings.",5000);return}
+    const {error}=await sb.from("invites").upsert({email:em,level:lv});if(error){toast("Couldn't save the invite: "+errText(error),6000);return}
+    await loadInvites();if((SB.members||[]).some(m=>(m.email||"").toLowerCase()===em))await loadAll();invSig="";renderAll();
+    toast(`Saved. ${em} will be ${lv==="viewer"?"a Viewer":"a "+LVL[lv]} when they sign in`,5000);location.href=mailto(em,inviteText(null));return}
+  const d=t.closest("[data-invdel]");if(d){const {error}=await sb.from("invites").delete().eq("email",d.dataset.invdel);if(error){toast("Couldn't remove it: "+errText(error));return}await loadInvites();invSig="";renderAll();toast("Invite removed")}});
 document.addEventListener("click",async e=>{const t=e.target;if(!t.dataset||!t.dataset.invcopy)return;const p=((R&&R.people)||[]).find(x=>x.id===t.dataset.invcopy);if(!p)return;
   try{await navigator.clipboard.writeText(inviteText(p));toast("Copied. Paste it into WhatsApp or a text")}catch(_){toast("Couldn't copy here. Use Send invite instead")}});
 const _renderRota=window.renderRota;window.renderRota=function(){_renderRota();renderAccounts();renderInvites()};

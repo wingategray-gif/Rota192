@@ -130,8 +130,24 @@ ok(as_(mv,"insert into vols(id,person_id,data) values ('v8','p2','{}')",fetch=Fa
 ok(as_(mv,"update training set tr='{\"vca\":{\"exp\":\"2029-01-01\"}}' where person_id='p2'",fetch=False)==1,"view-only manager edits own training")
 ok(as_(mv,"update training set tr='{}' where person_id='p1'",fetch=False)==0,"view-only manager still can't edit others' training")
 adm("update members set person_id=null where user_id=%s",mv)
-ok("ERR" in str(as_(mgr,"update members set role='manager_view' where user_id=%s",craig,fetch=False)),"manager can't make view-only managers")
-ok("ERR" in str(as_(mgr,"update people_private set level='manager_view' where person_id='p3'",fetch=False)),"manager can't pre-set a view-only manager")
+ok(as_(mgr,"update members set role='manager_view' where user_id=%s",craig,fetch=False)==1,"manager can make an engineer a view-only manager")
+ok(as_(mgr,"update members set role='engineer' where user_id=%s",craig,fetch=False)==1,"and back again")
+ok("ERR" in str(as_(mgr,"update members set role='manager' where user_id=%s",craig,fetch=False)),"manager can't make full managers")
+ok("ERR" in str(as_(mgr,"update members set role='viewer' where user_id=%s",adm2,fetch=False)),"manager can't demote an admin")
+ok(as_(mgr,"update people_private set level='manager_view' where person_id='p3'",fetch=False)==1,"manager pre-sets a view-only manager")
+ok("ERR" in str(as_(mgr,"update people_private set level='manager' where person_id='p3'",fetch=False)),"manager can't pre-set a full manager")
+# invites for people not on the rota
+ok(as_(mgr,"insert into invites(email,level) values ('Office@Z.com','viewer')",fetch=False)==1,"manager invites a viewer")
+ok(adm("select email from invites")==[("office@z.com",)],"invite email stored in lower case")
+ok("ERR" in str(as_(mgr,"insert into invites(email,level) values ('x@z.com','manager')",fetch=False)),"manager can't invite a full manager")
+ok(as_(owner,"insert into invites(email,level) values ('boss2@z.com','manager')",fetch=False)==1,"owner can invite a manager")
+ok(as_(craig,"select count(*) from invites")[0][0]==0,"engineer can't see invites")
+ok("ERR" in str(as_(craig,"insert into invites(email,level) values ('mate@z.com','viewer')",fetch=False)),"engineer can't invite")
+off=newuser("office@z.com");ok(adm("select role,person_id from members where user_id=%s",off)==[("viewer",None)],"invited person gets their level on first sign-in")
+ok(adm("select count(*) from invites where email='office@z.com'")[0][0]==0,"used invite is cleared")
+lt=newuser("late@z.com");ok(adm("select role from members where user_id=%s",lt)==[("pending",)],"not invited yet: waits")
+as_(mgr,"insert into invites(email,level) values ('late@z.com','manager_view')",fetch=False)
+ok(adm("select role from members where user_id=%s",lt)==[("manager_view",)],"inviting someone already waiting lets them in")
 # offers: staff make, engineer answers via function
 exp={"r1":{"s":D-3,"e":D+20,"d":"W##W"}}
 res={"put":[{"id":"r1","person_id":"p1","s":D-3,"e":D+27,"d":"W#####W"}],"del":[]}
