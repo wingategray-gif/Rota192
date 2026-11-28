@@ -25,7 +25,7 @@ Read README.md first: it explains the structure, the data model and the levels.
 ## Before you push
 
 ```bash
-python3 tests/rls_test.py                     # PASS 83 FAIL 0 (or more, with your new checks)
+python3 tests/rls_test.py                     # PASS 99 FAIL 0 (or more, with your new checks)
 node tests/e2e.js path/to/backup.json         # see README › Testing; needs tests/mockrest.py running
 ```
 

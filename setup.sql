@@ -11,9 +11,13 @@ create table if not exists public.members (
   email      text not null,
   person_id  text,
   role       text not null default 'pending'
-             check (role in ('owner','admin','manager','engineer','viewer','pending')),
+             check (role in ('owner','admin','manager','manager_view','engineer','viewer','pending')),
   created_at timestamptz not null default now()
 );
+-- levels added later (manager_view: sees everything a manager sees, changes nothing)
+alter table public.members drop constraint if exists members_role_check;
+alter table public.members add constraint members_role_check
+  check (role in ('owner','admin','manager','manager_view','engineer','viewer','pending'));
 
 -- helper checks used by the access rules (security definer so they can read members)
 create or replace function public.my_role() returns text
@@ -24,10 +28,14 @@ create or replace function public.my_person() returns text
   as $$ select person_id from public.members where user_id = auth.uid() $$;
 create or replace function public.is_member() returns boolean
   language sql stable security definer set search_path = public
-  as $$ select coalesce(public.my_role() in ('owner','admin','manager','engineer','viewer'), false) $$;
+  as $$ select coalesce(public.my_role() in ('owner','admin','manager','manager_view','engineer','viewer'), false) $$;
 create or replace function public.is_staff() returns boolean
   language sql stable security definer set search_path = public
   as $$ select coalesce(public.my_role() in ('owner','admin','manager'), false) $$;
+-- sees everything a manager sees (a view-only manager too); is_staff() above is who can change things
+create or replace function public.sees_all() returns boolean
+  language sql stable security definer set search_path = public
+  as $$ select coalesce(public.my_role() in ('owner','admin','manager','manager_view'), false) $$;
 create or replace function public.is_admin() returns boolean
   language sql stable security definer set search_path = public
   as $$ select coalesce(public.my_role() in ('owner','admin'), false) $$;
@@ -53,9 +61,8 @@ create table if not exists public.people_private (
 );
 -- the level someone gets when they first sign in (set ahead of time by you)
 alter table public.people_private add column if not exists level text not null default 'engineer';
-do $$ begin
-  alter table public.people_private add constraint people_private_level check (level in ('admin','manager','engineer','viewer'));
-exception when others then null; end $$;
+alter table public.people_private drop constraint if exists people_private_level;
+alter table public.people_private add constraint people_private_level check (level in ('admin','manager','manager_view','engineer','viewer'));
 create table if not exists public.rotations (
   id        text primary key,
   person_id text not null references public.people(id) on delete cascade,
@@ -157,29 +164,29 @@ create policy people_add   on public.people for insert with check (public.is_sta
 create policy people_edit  on public.people for update using (public.is_staff()) with check (public.is_staff());
 create policy people_del   on public.people for delete using (public.is_admin());
 
-create policy pp_read  on public.people_private for select using (public.is_staff() or person_id = public.my_person());
+create policy pp_read  on public.people_private for select using (public.sees_all() or person_id = public.my_person());
 create policy pp_write on public.people_private for all using (public.is_staff()) with check (public.is_staff());
 
 -- rotations: staff see all; engineers and viewers see their own, plus everyone's for the 3-month timeline
 create policy rot_read on public.rotations for select using (
-  public.is_staff() or person_id = public.my_person()
+  public.sees_all() or person_id = public.my_person()
   or (public.is_member() and e >= public.day_idx() - 7 and s <= public.day_idx() + 100));
 create policy rot_write on public.rotations for all using (public.is_staff()) with check (public.is_staff());
 
 -- training: staff see all; engineers see and edit only their own
-create policy tr_read  on public.training for select using (public.is_staff() or person_id = public.my_person());
+create policy tr_read  on public.training for select using (public.sees_all() or person_id = public.my_person());
 create policy tr_write on public.training for all
   using (public.is_staff() or person_id = public.my_person())
   with check (public.is_staff() or person_id = public.my_person());
 
 -- dates engineers can't work: same as training
-create policy away_read  on public.away for select using (public.is_staff() or person_id = public.my_person());
+create policy away_read  on public.away for select using (public.sees_all() or person_id = public.my_person());
 create policy away_write on public.away for all
   using (public.is_staff() or person_id = public.my_person())
   with check (public.is_staff() or person_id = public.my_person());
 
 -- accommodation: staff see and change all; engineers see only their own stays
-create policy acc_read  on public.accom for select using (public.is_staff() or person_id = public.my_person());
+create policy acc_read  on public.accom for select using (public.sees_all() or person_id = public.my_person());
 create policy acc_write on public.accom for all using (public.is_staff()) with check (public.is_staff());
 
 -- settings: everyone reads (hotel names, which tabs show); you change them; managers can switch 48-hour voting
@@ -189,12 +196,12 @@ create policy set_write on public.settings for all
   with check (public.is_admin() or (public.is_staff() and key = 'ideaWin'));
 
 -- offers: staff make them; an engineer sees their own and answers through respond_offer() below
-create policy off_read  on public.offers for select using (public.is_staff() or person_id = public.my_person());
+create policy off_read  on public.offers for select using (public.sees_all() or person_id = public.my_person());
 create policy off_write on public.offers for all using (public.is_staff()) with check (public.is_staff());
 
 -- "I can do extra": engineers add and remove their own requests; only you and managers answer them
 -- (an engineer's new request may hold only these fields, so it can't arrive already accepted)
-create policy vol_read  on public.vols for select using (public.is_staff() or person_id = public.my_person());
+create policy vol_read  on public.vols for select using (public.sees_all() or person_id = public.my_person());
 create policy vol_staff on public.vols for all using (public.is_staff()) with check (public.is_staff());
 create policy vol_add   on public.vols for insert with check (
   person_id = public.my_person() and public.my_role() = 'engineer'
@@ -211,7 +218,7 @@ create or replace function public.my_open_ideas() returns integer
 create or replace function public.idea_voting(i public.ideas) returns boolean
   language sql stable as $$ select i.st = 'open' and (not public.ideas_window_on() or i.at > now() - interval '48 hours') $$;
 create policy idea_read on public.ideas for select using (
-  public.is_member() and (public.is_staff() or by_user = auth.uid() or st <> 'open'
+  public.is_member() and (public.sees_all() or by_user = auth.uid() or st <> 'open'
     or not public.ideas_window_on() or at > now() - interval '48 hours'));
 create policy idea_add on public.ideas for insert with check (
   public.is_member() and public.my_role() <> 'viewer' and by_user = auth.uid()
@@ -268,12 +275,12 @@ drop trigger if exists crew_on_person_email on public.people_private;
 create trigger crew_on_person_email after insert or update on public.people_private
   for each row execute function public.on_person_email();
 
--- only you (owner/admin) can set someone up ahead of time as a manager or admin
+-- only you (owner/admin) can set someone up ahead of time as a manager (either kind) or admin
 create or replace function public.guard_level() returns trigger
   language plpgsql security definer set search_path = public as $$
 begin
   if auth.uid() is null then return new; end if;
-  if new.level in ('admin','manager') and (tg_op = 'INSERT' or new.level is distinct from old.level) and not public.is_admin() then
+  if new.level in ('admin','manager','manager_view') and (tg_op = 'INSERT' or new.level is distinct from old.level) and not public.is_admin() then
     raise exception 'Only the owner or an admin can give someone manager or admin access';
   end if;
   return new;
@@ -313,7 +320,7 @@ begin
     return new;                                            -- a restore keeps its original names
   end if;
   new.who := coalesce(nm, 'Someone') || case when rl in ('owner','admin') then ' (admin)'
-                                             when rl = 'manager' then ' (manager)' else '' end;
+                                             when rl in ('manager','manager_view') then ' (manager)' else '' end;
   return new;
 end $$;
 drop trigger if exists crew_stamp_log on public.log;
@@ -333,7 +340,7 @@ create trigger crew_sync_h2s after insert or update or delete on public.training
 create or replace function public.stamp_idea() returns trigger
   language plpgsql security definer set search_path = public as $$
 begin
-  select coalesce(p.name, case when m.role in ('owner','admin') then 'Admin' when m.role = 'manager' then 'Manager' else m.email end)
+  select coalesce(p.name, case when m.role in ('owner','admin') then 'Admin' when m.role in ('manager','manager_view') then 'Manager' else m.email end)
     into new.by_name
     from public.members m left join public.people p on p.id = m.person_id where m.user_id = auth.uid();
   return new;

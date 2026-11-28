@@ -42,7 +42,7 @@ const eb=await own.$('#cr-people .cr-card [data-cre="editPerson"]');ok(!!eb,'edi
 await own.fill('#cre-email','Craig@Example.com');await own.click('#cr-edit [data-cre="save"]');await own.waitForTimeout(1500);
 ok(sql(`select email from people_private where person_id='${craig.id}'`)==='craig@example.com','engineer email saved (lower case)');
 // invite panel lists Craig until he signs in
-await own.reload();await own.waitForTimeout(1500);await own.click('[data-crv="pp"]');
+await own.reload();await own.waitForTimeout(1500);await own.click('[data-crv="home"]');
 const inv=await own.$eval('#inv-panel',e=>e.hidden?'HIDDEN':e.innerText);ok(/Craig Allen/.test(inv)&&/craig@example.com/.test(inv),'invite panel lists engineer with email');
 const href=await own.$eval('#inv-panel li a.btn',e=>e.getAttribute('href'));ok(/^mailto:craig%40example.com\?subject=/.test(href)&&/Rota192|index.html/.test(decodeURIComponent(href)),'invite opens an email with the link');
 console.log('invite body:',decodeURIComponent(href.split('body=')[1]).split('\n').slice(0,6).join(' / '));
@@ -62,14 +62,14 @@ ok(/Craig Allen/.test(sql("select who from log order by at desc limit 1")),'hist
 // engineer tries something they can't: change a rotation via the console
 await eng.evaluate(()=>{const rd=clone(R);rd.people.find(p=>p.id===SB.pid).rots[0].e+=7;R=rd;saveR()});await eng.waitForTimeout(1500);
 console.log('forbidden write:',await toast(eng));ok(/permission/.test(await toast(eng)),'refused change is reported');ok(!/rotation: 1 Oct/.test(sql("select string_agg(what,'|') from log where who='Craig Allen'")),'refused change not written to history');ok(sql(`select e from rotations where id='${craig.rots[0].id}'`)==String(craig.rots[0].e),'engineer cannot change rotations even by force');
-await own.reload();await own.waitForTimeout(1500);await own.click('[data-crv="pp"]');ok(!/Craig Allen/.test(await own.$eval('#inv-panel',e=>e.innerText.split('No email yet')[0])),'signed-in engineer drops off the invite list');
+await own.reload();await own.waitForTimeout(1500);await own.click('[data-crv="home"]');ok(!/Craig Allen/.test(await own.$eval('#inv-panel',e=>e.innerText.split('No email yet')[0])),'signed-in engineer drops off the invite list');
 // 4. stranger waits, owner makes them a manager
 const mg=await user('boss@example.com');ok(/waiting to be let in/i.test(await mg.$eval('#gate',e=>e.innerText)),'unknown email waits');
-await own.reload();await own.waitForTimeout(1500);await own.click('[data-crv="pp"]');ok(!(await own.$eval('#pend-panel',e=>e.hidden)),'owner sees waiting list');
+await own.reload();await own.waitForTimeout(1500);await own.click('[data-crv="home"]');ok(!(await own.$eval('#pend-panel',e=>e.hidden)),'owner sees waiting list');
 await own.click('[data-crv="set"]');const sel=await own.$('#acct-panel select[aria-label="Level for boss@example.com"]');await sel.selectOption('manager');await own.waitForTimeout(1200);
 ok(sql("select role from members where email='boss@example.com'")==='manager','owner sets manager');
 await mg.click('#gt-check');await mg.waitForTimeout(1500);ok(/manager/i.test(await mg.$eval('#rolebar',e=>e.innerText)),'manager gets in after check again');
-ok((await tabs(mg))==='day,tl,pp,eng,acc','manager tabs');
+ok((await tabs(mg))==='home,day,tl,pp,eng,acc','manager tabs '+await tabs(mg));ok(await mg.$eval('#cr-v-home',e=>!e.hidden),'manager lands on Home');ok(await mg.$eval('#wk-sum',e=>!e.hidden&&/this week/i.test(e.innerText)),'This week summary on manager Home');
 ok(!(await mg.$('#acct-panel select')),'manager has no accounts panel');
 // manager offers Craig an extra trip; Craig accepts through the server
 const X0=await mg.evaluate(()=>window.__today()+150);
@@ -92,8 +92,8 @@ await eng.click('[data-crv="home"]');await eng.selectOption('#hv-kind','ext1');a
 const iso=d=>eng.evaluate(d=>new Date(Date.UTC(2026,9,1+d)).toISOString().slice(0,10),d);
 await eng.selectOption('#hv-kind','dates');await eng.fill('#hv-from',await iso(X0+60));await eng.fill('#hv-to',await iso(X0+73));await eng.fill('#hv-note','');await eng.click('[data-vadd]');await eng.waitForTimeout(1500);
 ok(sql(`select count(*) from vols where person_id='${craig.id}'`)==='2','engineer requests saved');
-await mg.reload();await mg.waitForTimeout(1500);await mg.click('[data-crv="pp"]');
-ok(await mg.$eval('#cr-vr-n',e=>!e.hidden&&e.textContent)==='2','Rotas tab shows 2 requests');ok((await mg.$$('#vr-panel [data-vra]')).length===2,'manager sees both requests');
+await mg.reload();await mg.waitForTimeout(1500);await mg.click('[data-crv="home"]');
+ok(await mg.$eval('#cr-vr-n',e=>!e.hidden&&e.textContent)==='2','Home tab shows 2 requests');ok((await mg.$$('#vr-panel [data-vra]')).length===2,'manager sees both requests');
 const lis=await mg.$$('#vr-panel > ul > li');let iExt=-1;for(let i=0;i<lis.length;i++)if(/stay on/i.test(await lis[i].innerText()))iExt=i;
 await (await lis[iExt].$('[data-vra]')).click();await mg.waitForTimeout(200);console.log('accept preview:',await mg.$eval('#vr-panel .vr-txt',e=>e.textContent));
 await mg.click('#vr-panel [data-vrgo="yes"]');await mg.waitForTimeout(1500);
@@ -113,7 +113,7 @@ const okb=await eng.$$('#cr-v-home [data-vdel]');await okb[0].click();await eng.
 await own.reload();await own.waitForTimeout(1500);await own.click('[data-crv="set"]');const h=await own.$eval('#hist-panel',e=>e.innerText);console.log('history top:',h.split('\n').slice(1,7).join(' | '));
 // someone not on file: a manager lets them in from the Rotas tab
 const nw=await user('steve.m@example.com');ok(/waiting to be let in/i.test(await nw.$eval('#gate',e=>e.innerText)),'new person waits');
-await mg.reload();await mg.waitForTimeout(1500);await mg.click('[data-crv="pp"]');ok(!(await mg.$eval('#pend-panel',e=>e.hidden)),'manager sees waiting list');
+await mg.reload();await mg.waitForTimeout(1500);await mg.click('[data-crv="home"]');ok(!(await mg.$eval('#pend-panel',e=>e.hidden)),'manager sees waiting list');
 const stv=B.rota.people.find(p=>p.name==='Steven Mennell');await mg.selectOption('#pend-panel select',stv.id);await mg.click('#pend-panel [data-pndgo]');await mg.waitForTimeout(1500);
 ok(sql("select role||'/'||person_id from members where email='steve.m@example.com'")==='engineer/'+stv.id,'manager lets them in');
 ok(sql(`select email from people_private where person_id='${stv.id}'`)==='steve.m@example.com','their email saved on the record');
@@ -133,8 +133,23 @@ await own.click('[data-crv="set"]');const pl=await own.$('[data-plv]');ok(!!pl,'
 const plid=await own.$eval('[data-plv]',e=>e.dataset.plv);await own.selectOption(`[data-plv="${plid}"]`,'manager');await own.waitForTimeout(1500);
 const kem=sql(`select email from people_private where person_id='${plid}'`);ok(sql(`select level from people_private where person_id='${plid}'`)==='manager','pre-set level saved');
 const kp=await user(kem);ok(/manager/i.test(await kp.$eval('#rolebar',e=>e.innerText)),'pre-set manager gets manager on first sign-in');
+// a view-only manager sees what a manager sees but has nothing to change things with
+const vwm=B.rota.people.find(p=>p.name==='Steven Mennell');await own.click('[data-crv="set"]');
+await own.selectOption('#acct-panel select[aria-label="Level for steve.m@example.com"]','manager_view');await own.waitForTimeout(1500);
+ok(sql("select role from members where email='steve.m@example.com'")==='manager_view','owner makes a view-only manager');
+await nw.reload();await nw.waitForTimeout(1800);ok(/view only/i.test(await nw.$eval('#rolebar',e=>e.innerText)),'view-only manager labelled');
+ok((await tabs(nw))===(await tabs(mg)),'view-only manager has the manager tabs '+await tabs(nw));
+const vis2=await nw.evaluate(()=>[R.people.reduce((a,p)=>a+p.rots.length,0),R.people.filter(p=>Object.keys(p.tr||{}).length).length,Object.keys(A.assign).length]);ok(vis2[0]>=100&&vis2[1]>1&&vis2[2]>1,'view-only manager sees all rotations, training and rooms '+vis2);
+const ctl=await nw.evaluate(()=>[...document.querySelectorAll('[data-cre],.cv-pick:not(.hv) button,[data-vra],[data-mvadd],[data-awdel],#cr-eng-btns button,[data-pndgo]')].filter(e=>e.offsetParent!==null).map(e=>e.outerHTML.slice(0,60)));
+for(const t of ['home','tl','pp','eng','acc']){await nw.click(`[data-crv="${t}"]`);await nw.waitForTimeout(150);const c=await nw.evaluate(()=>[...document.querySelectorAll('[data-cre],.cv-pick:not(.hv) button,[data-vra],[data-mvadd],[data-awdel],#cr-eng-btns button,[data-pndgo],[data-cv]')].filter(e=>e.offsetParent!==null).length);ok(c===0,'no edit controls on '+t+' for view-only ('+c+')')}
+await nw.click('[data-crv="acc"]');ok(await nw.$eval('.cr-accsel',e=>getComputedStyle(e).pointerEvents==='none'),'view-only manager cannot change rooms');
+const rid=sql(`select id from rotations where person_id='${vwm.id}' order by s desc limit 1`),re0=sql(`select e from rotations where id='${rid}'`);
+await nw.evaluate(rid=>{const rd=clone(R);for(const p of rd.people)for(const r of p.rots)if(r.id===rid)r.note='changed';R=rd;saveR()},rid);await nw.waitForTimeout(1500);
+ok(/permission/.test(await toast(nw)),'view-only change refused: '+await toast(nw));ok(sql(`select coalesce(note,'') from rotations where id='${rid}'`)!=='changed','database unchanged');
+await nw.setViewportSize({width:390,height:900});await nw.click('[data-crv="home"]');await nw.waitForTimeout(200);ok(await nw.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'view-only Home fits a phone');await nw.screenshot({path:(process.env.SHOTS||'/tmp')+'/ro-home.png',fullPage:true});
+await mg.setViewportSize({width:390,height:900});await mg.click('[data-crv="home"]');await mg.waitForTimeout(200);await mg.screenshot({path:(process.env.SHOTS||'/tmp')+'/mgr-home.png',fullPage:true});
 // phone layout of the gate
 const ph=await user(null,390);
 await eng.click('[data-crv="home"]');
-for(const [nm,p] of [['owner',own],['engineer',eng],['manager',mg]])ok(!p.errs.length,nm+' errors '+p.errs);
+for(const [nm,p] of [['owner',own],['engineer',eng],['manager',mg],['view-only',nw]])ok(!p.errs.length,nm+' errors '+p.errs);
 console.log(`PASS ${pass} FAIL ${fail}`);await b.close()})();

@@ -450,14 +450,17 @@ body:not(.role-admin):not(.role-manager) .cr-accsel{pointer-events:none;appearan
 .cr-seg.off{background:transparent;border:2px dashed var(--amber);top:4px;height:18px;box-sizing:border-box}
 .cr-seg.vreq{background:transparent;border:2px dashed var(--good);top:4px;height:18px;box-sizing:border-box}
 body:not(.role-admin):not(.role-manager) .st-only{display:none!important}
-#vr-panel li{flex-wrap:wrap;row-gap:4px}#vr-panel li .nm{flex:1 1 200px;min-width:0}#vr-panel .vr-f{flex:1 1 100%;display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:8px 0 2px}
+#hm-me:empty{display:none}#vr-panel li{flex-wrap:wrap;row-gap:4px}#vr-panel li .nm{flex:1 1 200px;min-width:0}#vr-panel .vr-f{flex:1 1 100%;display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:8px 0 2px}
 #vr-panel .vr-f input:not([type=date]){flex:1 1 200px;min-width:0}#vr-panel .vr-txt{flex:1 1 100%;font-size:13.5px;color:var(--muted)}#vr-panel .vr-txt.bad{color:var(--bad);font-weight:600}
 .cr-list .vr-why,.vr-why{color:var(--bad)}.cr-list .vr-yes,.vr-yes{color:var(--good)}
 /* engineers and viewers: no workshop colours or min/max */
 .cr-cols,.role-engineer .cr-row.lim,.role-viewer .cr-row.lim,.role-engineer .cr-row.cnt,.role-viewer .cr-row.cnt{display:none}
 .role-engineer .cr-cnt,.role-viewer .cr-cnt{background:var(--muted)}
 .ac-t{border-collapse:collapse;width:100%;max-width:520px;font-size:14px}.ac-t th,.ac-t td{padding:7px 10px;border-bottom:1px solid var(--line);text-align:center}.ac-t th:first-child,.ac-t td:first-child{text-align:left}.ac-t input{width:18px;height:18px}.ac-na{color:var(--muted)}
-body.role-manager #cr-v-pp [data-cre="newPerson"],body.role-manager .cr-newp [data-cre],body.role-manager #cr-eng-btns{display:revert!important}
+body.role-manager:not(.ro) #cr-v-pp [data-cre="newPerson"],body.role-manager:not(.ro) .cr-newp [data-cre],body.role-manager:not(.ro) #cr-eng-btns{display:revert!important}
+/* view-only manager: sees everything, no controls that change anything (the database refuses them too) */
+.ro .cv-pick:not(.hv),.ro .idea .cv-pick,.ro div:has(>label>[data-iwin]),.ro #aw-panel .aw-f,.ro [data-awdel],.ro [data-mvadd],.ro [data-mvdel],.ro #vr-panel .btns,.ro #vr-panel .vr-f,.ro #pend-panel,.ro #inv-panel{display:none!important}
+.ro .cr-accsel,.ro .tg-m input{pointer-events:none;appearance:none;background:transparent;border-style:dashed}
 body.role-manager [data-cree="engEdit"]{display:none!important}
 .cv-list,.cv-list>li{grid-template-columns:minmax(0,1fr)}.cv-list>li,.cv-list>li>*{min-width:0}.cv-list select{max-width:100%}
 body:not(.role-admin) .ad-only{display:none}
@@ -499,19 +502,25 @@ li.aw-clash{border-left:4px solid var(--bad);flex-wrap:wrap}.aw-cov{flex:1 1 100
           <div class="cr-legend"><span><i class="cr-sw w"></i>On site</span><span><i class="cr-sw t"></i>Travel day</span><span><span class="cr-tag h2s" style="margin-left:0">H2S</span>H2S trained (green dot on the timeline)</span><span class="st-only"><i class="cr-sw" style="background:none;border:2px dashed var(--good)"></i>Asked to do extra</span><span class="st-only"><i class="cr-sw" style="background:none;border:2px dashed var(--amber)"></i>Offered</span></div>
         </div>
         <div class="cr-views" role="tablist">
-          <button role="tab" data-crv="home" aria-selected="false">Home</button>
+          <button role="tab" data-crv="home" aria-selected="false">Home<b class="cr-count" id="cr-vr-n" hidden></b></button>
           <button role="tab" data-crv="day" aria-selected="true">Who's on</button>
           <button role="tab" data-crv="tl" aria-selected="false">Timeline</button>
-          <button role="tab" data-crv="pp" aria-selected="false">Rotas<b class="cr-count" id="cr-vr-n" hidden></b></button>
+          <button role="tab" data-crv="pp" aria-selected="false">Rotas</button>
           <button role="tab" data-crv="eng" aria-selected="false">Training</button>
           <button role="tab" data-crv="acc" aria-selected="false">Accommodation<b class="cr-count" id="cr-acc-n" hidden></b></button>
           <button role="tab" data-crv="ideas" aria-selected="false">Ideas</button>
           <button role="tab" data-crv="set" aria-selected="false">Settings</button>
         </div>
 
-        <div id="cr-v-home" class="cr-wrap" hidden></div>
-        <div id="cr-v-day" class="cr-wrap">
+        <div id="cr-v-home" class="cr-wrap" hidden>
+          <div id="hm-me" class="cr-wrap"></div>
           <div class="cr-panel cr-group" id="wk-sum" hidden></div>
+          <div class="cr-panel cr-group" id="vr-panel" hidden></div>
+          <div class="cr-panel cr-group" id="aw-panel"></div>
+          <div class="cr-panel cr-group" id="pend-panel" hidden></div>
+          <div class="cr-panel cr-group" id="inv-panel" hidden></div>
+        </div>
+        <div id="cr-v-day" class="cr-wrap">
           <div class="cr-panel">
             <div class="cr-datebar">
               <button type="button" id="cr-prev" aria-label="Previous day">‹</button>
@@ -543,10 +552,6 @@ li.aw-clash{border-left:4px solid var(--bad);flex-wrap:wrap}.aw-cov{flex:1 1 100
         <div id="cr-v-pp" class="cr-wrap" hidden>
           <div class="cr-pptop"><input class="cr-search" id="cr-q" placeholder="Search a name" aria-label="Search a name"><button class="btn small" data-cre="newPerson">+ Add person</button></div>
           <div id="cr-edit" class="cr-panel cr-card cr-edit" hidden></div>
-          <div class="cr-panel cr-group" id="vr-panel" hidden></div>
-          <div class="cr-panel cr-group" id="pend-panel" hidden></div>
-          <div class="cr-panel cr-group" id="inv-panel" hidden></div>
-          <div class="cr-panel cr-group" id="aw-panel"></div>
           <div class="cr-people" id="cr-people"></div>
         </div>
 
@@ -1025,7 +1030,7 @@ let homeEd=false;
 function homeForm(p){return `<div class="cr-panel cr-group" id="hm-ed"><h3>Edit my training</h3><p class="cr-note" style="padding:0 14px 8px">Tick what you hold. Where a date box shows under a tick it must be filled in. A manager will see that you changed it.</p>
     <div class="cr-train" style="padding:0 14px">${TRAIN.map(t=>{const v=(p.tr||{})[t.k];return `<div class="cr-tr"><label class="tog"><input type="checkbox" data-htk="${t.k}" ${v?'checked':''}>${t.l}</label>${t.done?doneHTML('htd',t,v):''}${t.exp?(t.k==='ins'||t.valid?insExpHTML('hte',v,t.k):`<input type="date" data-hte="${t.k}" value="${v&&v.exp||''}" aria-label="${t.l} expiry date">`):''}</div>${t.k==='ins'?insHTML(v):''}`}).join('')}</div>
     <div class="btns" style="padding:12px 14px 14px"><button class="btn small primary" data-hsave>Save my training</button><button class="btn small" data-hcancel>Cancel</button></div></div>`}
-function renderHome(){const box=g('cr-v-home');if(!box)return;const p=VIEW.role==='engineer'&&rotaData().people.find(x=>x.id===VIEW.pid);
+function renderHome(){const box=g('hm-me');if(!box)return;const p=VIEW.role==='engineer'&&rotaData().people.find(x=>x.id===VIEW.pid);
   if(!p){box.innerHTML='';return}
   const rs=[...p.rots].sort((a,b)=>a.s-b.s),now=rs.find(r=>r.s<=TODAY&&r.e>=TODAY),next=rs.find(r=>r.s>TODAY);
   const wk=r=>{const w=Math.max(.5,Math.round((r.e-r.s+1)/3.5)/2);return `${w} wk${w===1?'':'s'}`};
@@ -1558,7 +1563,7 @@ function renderVolReq(){const b=g('vr-panel'),n=g('cr-vr-n');if(!b)return;const 
   const keep=b.querySelector('details[open]');
   b.innerHTML=`<h3>Requests for extra work</h3>${open.length?`<ul class="cr-list">${open.map(v=>`<li>${who(v)}${esc(volText(v))}${v.note?`<br><span class="meta" style="text-align:left">“${esc(v.note)}”</span>`:''}</span><span class="meta">Asked ${v.created?fmtS(idxOf(v.created)):''}</span>${vrF.id===v.id?'':`<span class="btns"><button class="btn small primary" data-vra="${v.id}">Accept</button><button class="btn small" data-vrd="${v.id}">Decline</button></span>`}${vrForm(v)}</li>`).join('')}</ul>`:'<p class="cr-off">None waiting.</p>'}
     ${done.length?`<details class="cr-more"${keep?' open':''} style="border-top:1px solid var(--line)"><summary style="padding:10px 14px">Answered in the last 2 weeks · ${done.length}</summary><ul class="cr-list">${done.map(v=>`<li>${who(v)}${esc(volText(v))}</span><span class="meta ${v.st==='accepted'?'vr-yes':'vr-why'}">${v.st==='accepted'?'Accepted: '+esc(v.done||''):'Declined: '+esc(v.why||'')}${v.by?` · ${esc(v.by)}`:''}</span></li>`).join('')}</ul></details>`:''}`}
-g('cr-v-pp').addEventListener('click',e=>{const t=e.target;if(!t.closest)return;
+g('cr-v-home').addEventListener('click',e=>{const t=e.target;if(!t.closest)return;
   const a=t.closest('[data-vra],[data-vrd]');
   if(a){const v=vols().find(x=>x.id===(a.dataset.vra||a.dataset.vrd));if(!v)return;
     vrF=a.dataset.vra?{id:v.id,mode:'yes',w:v.weeks||1,f:Math.max(idxOf(v.from||isoOf(TODAY)),TODAY),t:v.to?idxOf(v.to):TODAY+13}:{id:v.id,mode:'no',why:''};
@@ -1572,11 +1577,11 @@ g('cr-v-pp').addEventListener('click',e=>{const t=e.target;if(!t.closest)return;
   const pl=volPlan(rd,v,vrF.w,vrF.f,vrF.t);if(pl.err){toast(pl.err);return}
   pl.go();Object.assign(v,{st:'accepted',done:pl.txt,dec:isoOf(TODAY),decAt:new Date().toISOString(),by});vrF={};R=rd;saveR();window.renderRota();
   toast(`Added to the rota for ${nm}: ${pl.txt}.${v.kind==='ext'?'':' Give them a room on Accommodation.'}`,7000);if(window.roomWarnSave)window.roomWarnSave(before)});
-g('cr-v-pp').addEventListener('input',e=>{const k=e.target.dataset&&e.target.dataset.vrin;if(!k||!vrF.id)return;const x=e.target.value;
+g('cr-v-home').addEventListener('input',e=>{const k=e.target.dataset&&e.target.dataset.vrin;if(!k||!vrF.id)return;const x=e.target.value;
   if(k==='why'){vrF.why=x;return}vrF[k]=k==='w'?+x:(x?idxOf(x):NaN);
   const v=vols().find(y=>y.id===vrF.id),box=e.target.closest('.vr-f');if(!v||!box)return;const pl=vrPlan(v),tx=box.querySelector('.vr-txt'),ok=box.querySelector('[data-vrgo="yes"]');
   tx.textContent=pl.err||'Adds to the rota: '+pl.txt;tx.classList.toggle('bad',!!pl.err);ok.disabled=!!pl.err});
-g('cr-v-pp').addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.dataset&&e.target.dataset.vrin==='why'){e.preventDefault();const b=g('vr-panel').querySelector('[data-vrgo="no"]');if(b)b.click()}});
+g('cr-v-home').addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.dataset&&e.target.dataset.vrin==='why'){e.preventDefault();const b=g('vr-panel').querySelector('[data-vrgo="no"]');if(b)b.click()}});
 /* managers: offer from the planner, or withdraw a pending offer */
 g('cr-cover').addEventListener('click',e=>{const t=e.target;
   const w0=t.closest('[data-ofw]');if(w0){const rd=clone(rotaData());rd.offers=(rd.offers||[]).filter(x=>x.id!==w0.dataset.ofw);R=rd;saveR();window.renderRota();toast('Offer withdrawn');return}
@@ -1857,7 +1862,7 @@ function renderWeek(){const b=g('wk-sum');if(!b)return;if(!(VIEW.role==='admin'|
     <li style="flex-wrap:wrap"><span class="nm">Travel</span><span class="meta" style="flex:1 1 100%;text-align:left">${Object.keys(byDay).length?Object.keys(byDay).map(d=>`<b>${fmtS(+d)}</b>: ${byDay[d].out.length?'out '+esc(byDay[d].out.join(', ')):''}${byDay[d].out.length&&byDay[d].home.length?'; ':''}${byDay[d].home.length?'home '+esc(byDay[d].home.join(', ')):''}`).join('<br>'):'Nobody travels this week.'}</span></li>
     ${row(!need&&!cl,need||cl?[need?`${need} arriving in the next 7 days without a room`:'',cl?`${cl} room double-booking${cl>1?'s':''}`:''].filter(Boolean).join(' · '):'Rooms: everyone arriving has one','acc')}
     ${row(!pend,pend?`${pend} offer${pend>1?'s':''} waiting for an answer`:'No offers waiting','tl')}
-    ${row(!vreq,vreq?`${vreq} request${vreq>1?'s':''} for extra work to answer`:'No requests for extra work','pp')}
+    ${row(!vreq,vreq?`${vreq} request${vreq>1?'s':''} for extra work to answer (below)`:'No requests for extra work')}
     ${ideasW?row(false,`${ideasW} idea${ideasW>1?'s':''} waiting for a decision`,'ideas'):''}
     ${row(!red.length,red.length?`Red training in the next 30 days: ${esc(red.join('; '))}`:'No red training due in the next 30 days','eng')}</ul>`}
 document.addEventListener('click',e=>{const t=e.target.closest&&e.target.closest('[data-wkgo]');if(t)window.crShow(t.dataset.wkgo)});
@@ -1895,17 +1900,19 @@ window.renderRota();
 /* ---------- roles ---------- */
 /* ---------- access: which tabs each level sees (the admin sets this in Settings) ---------- */
 const AC_TABS=[["home","Home"],["day","Who's on"],["tl","Timeline"],["pp","Rotas"],["eng","Training"],["acc","Accommodation"],["ideas","Ideas"]];
-const AC_DEF={viewer:["tl"],engineer:["home","tl","eng","ideas"],manager:["day","tl","pp","eng","acc","ideas"]};
+const AC_DEF={viewer:["tl"],engineer:["home","tl","eng","ideas"],manager:["home","day","tl","pp","eng","acc","ideas"]};
 const AC_LV=[["viewer","Viewer"],["engineer","Engineer"],["manager","Manager"]];
-function access(){const a=(R&&R.access)||{},o={};AC_LV.forEach(([k])=>{o[k]=Array.isArray(a[k])?a[k].slice():AC_DEF[k].slice()});return o}
-function shownTabs(role){const f=t=>t!=="ideas"||feat("ideas");if(role==="admin")return ["day","tl","pp","eng","acc","ideas","set"].filter(f);const l=access()[role].filter(t=>(role==="engineer"||t!=="home")&&f(t));return l.length?l:["tl"]}
+function access(){const a=(R&&R.access)||{},o={};AC_LV.forEach(([k])=>{o[k]=Array.isArray(a[k])?a[k].slice():AC_DEF[k].slice()});
+  /* managers' Home came later: tab settings saved before it get it, until you untick it */
+  if(!a.mHome&&!o.manager.includes("home"))o.manager.unshift("home");o.mHome=true;return o}
+function shownTabs(role){const f=t=>t!=="ideas"||feat("ideas");if(role==="admin")return ["home","day","tl","pp","eng","acc","ideas","set"].filter(f);const l=access()[role].filter(t=>(role!=="viewer"||t!=="home")&&f(t));return l.length?l:["tl"]}
 let acSig="";
 function renderAccess(){const box=document.getElementById("ac-grid");if(!box)return;const a=access(),sig=JSON.stringify(a);if(sig===acSig&&box.firstChild)return;acSig=sig;
-  box.innerHTML=`<table class="ac-t"><thead><tr><th>Tab</th>${AC_LV.map(([,n])=>`<th>${n}</th>`).join("")}</tr></thead><tbody>${AC_TABS.map(([t,n])=>`<tr><td>${n}</td>${AC_LV.map(([k,kn])=>k!=="engineer"&&t==="home"?'<td class="ac-na" title="Home shows one engineer\'s own details">–</td>':`<td><input type="checkbox" data-ac="${k}" data-act="${t}" ${a[k].includes(t)?"checked":""} aria-label="${n} for ${kn}"></td>`).join("")}</tr>`).join("")}</tbody></table>`}
+  box.innerHTML=`<table class="ac-t"><thead><tr><th>Tab</th>${AC_LV.map(([,n])=>`<th>${n}</th>`).join("")}</tr></thead><tbody>${AC_TABS.map(([t,n])=>`<tr><td>${n}</td>${AC_LV.map(([k,kn])=>k==="viewer"&&t==="home"?'<td class="ac-na" title="Viewers only see the timeline">–</td>':`<td><input type="checkbox" data-ac="${k}" data-act="${t}" ${a[k].includes(t)?"checked":""} aria-label="${n} for ${kn}"></td>`).join("")}</tr>`).join("")}</tbody></table>`}
 document.addEventListener("change",e=>{const t=e.target;if(!t.dataset||!t.dataset.ac)return;if(!isAdmin){t.checked=!t.checked;return}
   const k=t.dataset.ac,tab=t.dataset.act,a=access();let l=a[k].filter(x=>x!==tab);if(t.checked)l.push(tab);
   l=AC_TABS.map(x=>x[0]).filter(x=>l.includes(x));
-  if(!l.filter(x=>k==="engineer"||x!=="home").length){t.checked=true;toast("Each level needs at least one tab");return}
+  if(!l.filter(x=>k!=="viewer"||x!=="home").length){t.checked=true;toast("Each level needs at least one tab");return}
   const rd=clone(R||{people:[]});rd.access=Object.assign({},a,{[k]:l});R=rd;saveR();acSig="";renderAll();toast("Access updated")});
 document.addEventListener("click",e=>{if(e.target.id!=="ac-reset"||!isAdmin)return;const rd=clone(R||{people:[]});delete rd.access;R=rd;saveR();acSig="";renderAll();toast("Access reset to defaults")});
 
@@ -1917,22 +1924,23 @@ let rbSig="",lastRole="";
 function applyRole(){
   const me=isAdmin?get(LS_ME):SB.pid,pv=isAdmin?(get(LS_PV)||"admin"):"";
   let role;
-  if(isAdmin)role=pv==="admin"?"admin":pv==="manager"?"manager":pv==="viewer"?"viewer":me?"engineer":"viewer";
-  else role=SB.role==="manager"?"manager":SB.role==="engineer"&&SB.pid?"engineer":"viewer";
-  VIEW={role,pid:role==="engineer"?me:""};
-  document.body.className="role-"+role;
+  if(isAdmin)role=pv==="admin"?"admin":pv==="manager"||pv==="mview"?"manager":pv==="viewer"?"viewer":me?"engineer":"viewer";
+  else role=SB.role==="manager"||SB.role==="manager_view"?"manager":SB.role==="engineer"&&SB.pid?"engineer":"viewer";
+  const ro=role==="manager"&&(isAdmin?pv==="mview":SB.role==="manager_view");
+  VIEW={role,pid:role==="engineer"?me:"",ro};
+  document.body.className="role-"+role+(ro?" ro":"");
   const show=shownTabs(role),hide=["home","day","tl","pp","eng","acc","ideas","set"].filter(t=>!show.includes(t));
   document.querySelectorAll("[data-crv]").forEach(b=>b.classList.toggle("crv-off",hide.includes(b.dataset.crv)));document.body.classList.toggle("no-day",!show.includes("day"));renderAccess();
   const cur=document.querySelector('[data-crv][aria-selected="true"]');
-  if(window.crShow){if(role==="engineer"&&lastRole!=="engineer")window.crShow(show[0]);else if(!cur||hide.includes(cur.dataset.crv))window.crShow(show[0])}
+  if(window.crShow){if(role!==lastRole)window.crShow(show[0]);else if(!cur||hide.includes(cur.dataset.crv))window.crShow(show[0])}
   lastRole=role;
   const mine=role==="engineer"&&people().find(p=>p.id===me);const q=document.getElementById("cr-q");
   if(q&&mine&&!q.dataset.set){q.value=mine.name;q.dataset.set="1"}
-  const sig=JSON.stringify([role,me,pv,isAdmin,people().map(p=>[p.id,p.no,p.name]),!!(R&&R.mgr),SB.name,SB.role]);if(sig===rbSig)return;rbSig=sig;
+  const sig=JSON.stringify([role,ro,me,pv,isAdmin,people().map(p=>[p.id,p.no,p.name]),!!(R&&R.mgr),SB.name,SB.role]);if(sig===rbSig)return;rbSig=sig;
   const opts=people().map(p=>`<option value="${p.id}" ${p.id===me?"selected":""}>${p.no} ${esc(p.name)}</option>`).join("");
   const box=$("#rolebar");
-  if(isAdmin)box.innerHTML=`<span class="rl">${SB.role==="owner"?"Owner":"Admin"}</span><button class="btn small" id="rb-out">Sign out</button><label>View as <select id="rb-pv"><option value="admin" ${pv==="admin"?"selected":""}>Admin (editing on)</option><option value="manager" ${pv==="manager"?"selected":""}>Manager</option><option value="engineer" ${pv==="engineer"?"selected":""}>Engineer</option><option value="viewer" ${pv==="viewer"?"selected":""}>Viewer</option></select></label>${pv==="engineer"?`<select id="rb-me"><option value="">Choose an engineer</option>${opts}</select>`:""}`;
-  else box.innerHTML=`<span class="rl">${role==="manager"?"Manager":role==="engineer"?"Engineer":"Viewer"}</span><span>${esc(SB.name||"")}</span><button class="btn small" id="rb-out">Sign out</button>`;
+  if(isAdmin)box.innerHTML=`<span class="rl">${SB.role==="owner"?"Owner":"Admin"}</span><button class="btn small" id="rb-out">Sign out</button><label>View as <select id="rb-pv"><option value="admin" ${pv==="admin"?"selected":""}>Admin (editing on)</option><option value="manager" ${pv==="manager"?"selected":""}>Manager</option><option value="mview" ${pv==="mview"?"selected":""}>Manager (view only)</option><option value="engineer" ${pv==="engineer"?"selected":""}>Engineer</option><option value="viewer" ${pv==="viewer"?"selected":""}>Viewer</option></select></label>${pv==="engineer"?`<select id="rb-me"><option value="">Choose an engineer</option>${opts}</select>`:""}`;
+  else box.innerHTML=`<span class="rl">${role==="manager"?(ro?"Manager · view only":"Manager"):role==="engineer"?"Engineer":"Viewer"}</span><span>${esc(SB.name||"")}</span><button class="btn small" id="rb-out">Sign out</button>`;
 
 }
 document.addEventListener("change",e=>{const t=e.target;
@@ -1948,7 +1956,7 @@ document.addEventListener("keydown",e=>{if(e.key==="Enter"&&e.target.id==="rb-pi
 try{mgrOk=sessionStorage.getItem("crewMgr")==="1"}catch(e){}
 
 /* ---------- sign-in, and who can do what (from the members table in Supabase) ---------- */
-const LVL={owner:"Owner",admin:"Admin",manager:"Manager",engineer:"Engineer",viewer:"Viewer",pending:"No access"};
+const LVL={owner:"Owner",admin:"Admin",manager:"Manager",manager_view:"Manager (view only)",engineer:"Engineer",viewer:"Viewer",pending:"No access"};
 let starting=false,gateEmail="";
 function gateShow(html){const g=$("#gate");$("#app").hidden=true;g.hidden=false;g.innerHTML=`<div class="card gatecard"><div class="brand"><small>Workshop</small><b>Crew rota</b></div>${html}</div>`}
 /* iPhone in Safari (not opened from the home screen): suggest adding it first, so the sign-in sticks */
@@ -1997,7 +2005,7 @@ async function initStore(){
 
 /* ---------- accounts: levels for you, and letting new engineers in for you and managers ---------- */
 function renderAccounts(){const b=$("#acct-panel"),pb=$("#pend-panel");if(!b&&!pb)return;
-  const staff=["owner","admin","manager"].includes(SB.role)&&(VIEW.role==="admin"||VIEW.role==="manager");
+  const staff=["owner","admin","manager"].includes(SB.role)&&(VIEW.role==="admin"||VIEW.role==="manager")&&!VIEW.ro;
   const ms=(SB.members||[]).slice().sort((x,y)=>x.email.localeCompare(y.email)),ppl=(R&&R.people)||[];
   const linked=new Set(ms.filter(m=>m.person_id&&m.role!=="pending").map(m=>m.person_id));
   const popts=sel=>`<option value="">Not linked to an engineer</option>`+ppl.filter(p=>!p.na||p.id===sel).map(p=>{const taken=linked.has(p.id)&&p.id!==sel;
@@ -2007,14 +2015,14 @@ function renderAccounts(){const b=$("#acct-panel"),pb=$("#pend-panel");if(!b&&!p
     <p class="cr-note" style="padding:0 14px 8px">These people signed in with an email that isn't on anyone's record. Pick who they are to let them in as that engineer. Their email is then saved on the record.</p>
     <ul class="cr-list">${pend.map(m=>`<li style="flex-wrap:wrap"><span class="nm">${esc(m.email)}</span><select data-pnd="${m.user_id}" aria-label="Who is ${esc(m.email)}" style="width:auto;flex:1 1 200px">${popts("")}</select><button class="btn small primary" data-pndgo="${m.user_id}">Let in</button></li>`).join("")}</ul>`}
   if(!b)return;if(!isAdmin){b.innerHTML="";return}
-  const LV=["admin","manager","engineer","viewer","pending"];
+  const LV=["admin","manager","manager_view","engineer","viewer","pending"];
   b.innerHTML=`<div class="cr-accbar"><h3>Sign-in accounts · ${ms.length}</h3></div>
     <p class="cr-note" style="padding:0 14px 8px">Everyone who has signed in. Engineers link up on their own when they sign in with the email on their record (add it with Edit on the Rotas tab). Set someone to No access to lock them out; their rota history is kept.</p>
     <ul class="cr-list acct">${ms.map(m=>`<li style="flex-wrap:wrap"><span class="nm">${esc(m.email)}${m.user_id===SB.uid?" (you)":""}</span>${m.role==="owner"?`<span class="meta" style="flex:none">Owner</span><select data-acp="${m.user_id}" aria-label="Engineer record for ${esc(m.email)}" style="width:auto;flex:1 1 200px">${popts(m.person_id||"")}</select>`
       :`<select data-acr="${m.user_id}" aria-label="Level for ${esc(m.email)}" style="width:auto">${LV.map(k=>`<option value="${k}"${k===m.role?" selected":""}>${LVL[k]}</option>`).join("")}</select><select data-acp="${m.user_id}" aria-label="Engineer record for ${esc(m.email)}" style="width:auto;flex:1 1 200px">${popts(m.person_id||"")}</select>`}</li>`).join("")}</ul>
     ${(()=>{const signed=new Set(ms.map(m=>(m.email||"").toLowerCase())),wait=ppl.filter(p=>p.email&&!signed.has(p.email.toLowerCase())),none=ppl.filter(p=>!p.email&&!p.na&&!linked.has(p.id));
       return `<h3 style="border-top:1px solid var(--line)">Not signed in yet · ${wait.length}</h3><p class="cr-note" style="padding:0 14px 8px">Set the level each person gets when they first sign in. ${none.length?`${none.length} engineer${none.length>1?"s have":" has"} no email yet (${esc(none.slice(0,6).map(p=>p.name).join(", "))}${none.length>6?"…":""}): add it with Edit on the Rotas tab and they'll appear here.`:""}</p>
-      ${wait.length?`<ul class="cr-list acct">${wait.map(p=>`<li style="flex-wrap:wrap"><span class="nm">${p.no} ${esc(p.name)}<small style="display:block;font-weight:400;color:var(--muted)">${esc(p.email)}</small></span><select data-plv="${p.id}" aria-label="Level for ${esc(p.name)} when they sign in" style="width:auto">${["admin","manager","engineer","viewer"].map(k=>`<option value="${k}"${k===(p.level||"engineer")?" selected":""}>${LVL[k]}</option>`).join("")}</select></li>`).join("")}</ul>`:""}`})()}`}
+      ${wait.length?`<ul class="cr-list acct">${wait.map(p=>`<li style="flex-wrap:wrap"><span class="nm">${p.no} ${esc(p.name)}<small style="display:block;font-weight:400;color:var(--muted)">${esc(p.email)}</small></span><select data-plv="${p.id}" aria-label="Level for ${esc(p.name)} when they sign in" style="width:auto">${["admin","manager","manager_view","engineer","viewer"].map(k=>`<option value="${k}"${k===(p.level||"engineer")?" selected":""}>${LVL[k]}</option>`).join("")}</select></li>`).join("")}</ul>`:""}`})()}`}
 document.addEventListener("change",e=>{const t=e.target;if(!t.dataset||!t.dataset.plv||!isAdmin)return;
   const rd=clone(R),p=rd.people.find(x=>x.id===t.dataset.plv);if(!p)return;p.level=t.value;R=rd;saveR();toast(`${p.name} will be a${t.value==="admin"||t.value==="engineer"?"n":""} ${LVL[t.value]} when they sign in`,4000)});
 document.addEventListener("change",async e=>{const t=e.target;if(!t.dataset||!(t.dataset.acr||t.dataset.acp))return;
@@ -2047,13 +2055,13 @@ ${me}`}
 const INV_SUBJ="Crew rota: your sign-in";
 const mailto=(to,body,bcc)=>`mailto:${bcc?"":encodeURIComponent(to)}?${bcc?"bcc="+encodeURIComponent(to)+"&":""}subject=${encodeURIComponent(INV_SUBJ)}&body=${encodeURIComponent(body)}`;
 function renderInvites(){const b=$("#inv-panel");if(!b)return;
-  const staff=["owner","admin","manager"].includes(SB.role)&&(VIEW.role==="admin"||VIEW.role==="manager");if(!staff){b.hidden=true;b.innerHTML="";return}
+  const staff=["owner","admin","manager"].includes(SB.role)&&(VIEW.role==="admin"||VIEW.role==="manager")&&!VIEW.ro;if(!staff){b.hidden=true;b.innerHTML="";return}
   const linked=new Set((SB.members||[]).filter(m=>m.person_id&&m.role!=="pending").map(m=>m.person_id));
   const ppl=((R&&R.people)||[]).filter(p=>!p.na),todo=ppl.filter(p=>p.email&&!linked.has(p.id)),noEmail=ppl.filter(p=>!p.email&&!linked.has(p.id)),done=ppl.filter(p=>linked.has(p.id)).length;
   b.hidden=false;
   b.innerHTML=`<div class="cr-accbar"><h3>Invite engineers</h3>${todo.length>1?`<a class="btn small primary" href="${mailto(todo.map(p=>p.email).join(","),inviteText(null),true)}">Invite all ${todo.length} not signed in</a>`:""}</div>
     <p class="cr-note" style="padding:0 14px 8px">${done} signed in · ${todo.length} to invite · ${noEmail.length} without an email yet. "Send invite" opens your own email app with the message ready to check and send. Once they sign in with that email they're linked to their record automatically.</p>
-    ${todo.length?`<ul class="cr-list">${todo.map(p=>`<li style="flex-wrap:wrap"><span class="no">${p.no}</span><span class="nm">${esc(p.name)}</span><span class="meta" style="flex:1 1 180px;text-align:left">${esc(p.email)}</span><a class="btn small" href="${mailto(p.email,inviteText(p))}">Send invite</a><button class="btn small" data-invcopy="${p.id}">Copy message</button></li>`).join("")}</ul>`:`<p class="cr-off">${noEmail.length?"Add emails with Edit on each engineer below, then invite them from here.":"Everyone with an email has signed in."}</p>`}
+    ${todo.length?`<ul class="cr-list">${todo.map(p=>`<li style="flex-wrap:wrap"><span class="no">${p.no}</span><span class="nm">${esc(p.name)}</span><span class="meta" style="flex:1 1 180px;text-align:left">${esc(p.email)}</span><a class="btn small" href="${mailto(p.email,inviteText(p))}">Send invite</a><button class="btn small" data-invcopy="${p.id}">Copy message</button></li>`).join("")}</ul>`:`<p class="cr-off">${noEmail.length?"Add emails with Edit on each engineer on the Rotas tab, then invite them from here.":"Everyone with an email has signed in."}</p>`}
     ${noEmail.length?`<details class="cr-more" style="border-top:1px solid var(--line)"><summary style="padding:10px 14px">No email yet · ${noEmail.length}</summary><p class="cr-off">${noEmail.map(p=>esc(p.no+" "+p.name)).join(", ")}</p></details>`:""}`}
 document.addEventListener("click",async e=>{const t=e.target;if(!t.dataset||!t.dataset.invcopy)return;const p=((R&&R.people)||[]).find(x=>x.id===t.dataset.invcopy);if(!p)return;
   try{await navigator.clipboard.writeText(inviteText(p));toast("Copied. Paste it into WhatsApp or a text")}catch(_){toast("Couldn't copy here. Use Send invite instead")}});
