@@ -953,7 +953,7 @@ function renderPeople(q=''){
 g('cr-q').addEventListener('input',e=>renderPeople(e.target.value));
 
 /* ---------- accommodation: a room for every on-site stay, booked 7 days ahead ---------- */
-const ROOMS=[{id:'h1',grp:'House',label:'House · Room 1'},{id:'h2',grp:'House',label:'House · Room 2'},{id:'h3',grp:'House',label:'House · Room 3'},{id:'flat',grp:'Flat',label:'Flat'}];
+const ROOMS=[{id:'h1',grp:'House',label:'House · Room 1 Dormer'},{id:'h2',grp:'House',label:'House · Room 2 En Suite'},{id:'h3',grp:'House',label:'House · Room 3'},{id:'flat',grp:'Flat',label:'Flat'}];
 const locOf=s=>((A.assign||{})[s.key]||{}).loc||'';
 /* the current hotel plus any extra hotels added under Settings */
 const HOTELS=()=>[{id:'hotel',name:A.hotel}].concat((A.hotels||[]).map(h=>({id:'hotel-'+h.id,name:h.name||'Extra hotel'})));
