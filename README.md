@@ -143,7 +143,7 @@ python3 tests/mockrest.py 8787 &
 node tests/e2e.js path/to/backup.json      # a backup downloaded from the app (Settings › Backup)
 ```
 
-The e2e test checks the sign-in screens, restoring a backup and reloading it, invites, and that an engineer is linked and sees only their own data. It also covers training saves, refused writes, a manager getting in, making an offer and the engineer accepting it, ideas and votes, letting someone in, the owner linking their record, pre-set levels, the manager Home tab, a view-only manager (sees everything, no edit controls, changes refused), requests for extra work (accept, decline with a reason, the engineer seeing the answer), and that a manager can't promote themself (expects PASS 82 FAIL 0).
+The e2e test checks the sign-in screens, restoring a backup and reloading it, invites, and that an engineer is linked and sees only their own data. It also covers training saves, refused writes, a manager getting in, making an offer and the engineer accepting it, ideas and votes, letting someone in, the owner linking their record, pre-set levels, the manager Home tab, a view-only manager (sees everything, no edit controls, changes refused), requests for extra work (accept, decline with a reason, the engineer seeing the answer), and that a manager can't promote themself (expects PASS 83 FAIL 0).
 
 Backups contain engineers' personal data: keep them out of the repo (`*.json` backups are not to be committed).
 

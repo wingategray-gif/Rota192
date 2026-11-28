@@ -44,6 +44,7 @@ ok(sql(`select email from people_private where person_id='${craig.id}'`)==='crai
 // invite panel lists Craig until he signs in
 await own.reload();await own.waitForTimeout(1500);await own.click('[data-crv="home"]');
 const inv=await own.$eval('#inv-panel',e=>e.hidden?'HIDDEN':e.innerText);ok(/Craig Allen/.test(inv)&&/craig@example.com/.test(inv),'invite panel lists engineer with email');
+ok(/Craig Barton/.test(await own.$eval('#inv-panel',e=>{e.querySelectorAll('details').forEach(d=>d.open=true);return e.innerText})),'engineers marked not available are listed for invites too');
 const href=await own.$eval('#inv-panel li a.btn',e=>e.getAttribute('href'));ok(/^mailto:craig%40example.com\?subject=/.test(href)&&/Rota192|index.html/.test(decodeURIComponent(href)),'invite opens an email with the link');
 console.log('invite body:',decodeURIComponent(href.split('body=')[1]).split('\n').slice(0,6).join(' / '));
 

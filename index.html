@@ -2057,7 +2057,7 @@ const mailto=(to,body,bcc)=>`mailto:${bcc?"":encodeURIComponent(to)}?${bcc?"bcc=
 function renderInvites(){const b=$("#inv-panel");if(!b)return;
   const staff=["owner","admin","manager"].includes(SB.role)&&(VIEW.role==="admin"||VIEW.role==="manager")&&!VIEW.ro;if(!staff){b.hidden=true;b.innerHTML="";return}
   const linked=new Set((SB.members||[]).filter(m=>m.person_id&&m.role!=="pending").map(m=>m.person_id));
-  const ppl=((R&&R.people)||[]).filter(p=>!p.na),todo=ppl.filter(p=>p.email&&!linked.has(p.id)),noEmail=ppl.filter(p=>!p.email&&!linked.has(p.id)),done=ppl.filter(p=>linked.has(p.id)).length;
+  const ppl=((R&&R.people)||[]).slice()/* unavailable engineers are invited too */,todo=ppl.filter(p=>p.email&&!linked.has(p.id)),noEmail=ppl.filter(p=>!p.email&&!linked.has(p.id)),done=ppl.filter(p=>linked.has(p.id)).length;
   b.hidden=false;
   b.innerHTML=`<div class="cr-accbar"><h3>Invite engineers</h3>${todo.length>1?`<a class="btn small primary" href="${mailto(todo.map(p=>p.email).join(","),inviteText(null),true)}">Invite all ${todo.length} not signed in</a>`:""}</div>
     <p class="cr-note" style="padding:0 14px 8px">${done} signed in · ${todo.length} to invite · ${noEmail.length} without an email yet. "Send invite" opens your own email app with the message ready to check and send. Once they sign in with that email they're linked to their record automatically.</p>
