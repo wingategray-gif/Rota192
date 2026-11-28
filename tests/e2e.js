@@ -85,6 +85,30 @@ sql("update settings set value=jsonb_build_object('ideas',true) where key='feat'
 await eng.click('[data-crv="ideas"]');const f=await eng.$('.idea-f');await (await f.$('[data-if="t"]')).fill('Shuttle bus times on the app');await (await f.$('[data-iadd]')).click();await eng.waitForTimeout(1500);
 ok(sql("select by_name from ideas limit 1")==='Craig Allen','idea saved with name');
 await mg.reload();await mg.waitForTimeout(1500);await mg.click('[data-crv="ideas"]');await mg.click('[data-ivote]');await mg.waitForTimeout(1500);ok(sql("select count(*) from idea_votes")==='1','manager vote saved');
+// requests for extra work: Craig asks, the manager accepts one (rota changes) and declines one with a reason
+const crR=sql(`select id||','||s||','||e from rotations where person_id='${craig.id}' and coalesce(loc,'')='' order by s`).split('\n').map(l=>l.split(',')).map(([id,s,e])=>({id,s:+s,e:+e}));
+const TD=await mg.evaluate(()=>window.__today());const fr=crR.find((r,i)=>r.e>=TD&&(!crR[i+1]||crR[i+1].s>r.e+8));const XR=fr.id,XE=fr.e;
+await eng.click('[data-crv="home"]');await eng.selectOption('#hv-kind','ext1');await eng.selectOption('#hv-rot',XR);await eng.fill('#hv-note','Happy to stay');await eng.click('[data-vadd]');await eng.waitForTimeout(1200);
+const iso=d=>eng.evaluate(d=>new Date(Date.UTC(2026,9,1+d)).toISOString().slice(0,10),d);
+await eng.selectOption('#hv-kind','dates');await eng.fill('#hv-from',await iso(X0+60));await eng.fill('#hv-to',await iso(X0+73));await eng.fill('#hv-note','');await eng.click('[data-vadd]');await eng.waitForTimeout(1500);
+ok(sql(`select count(*) from vols where person_id='${craig.id}'`)==='2','engineer requests saved');
+await mg.reload();await mg.waitForTimeout(1500);await mg.click('[data-crv="pp"]');
+ok(await mg.$eval('#cr-vr-n',e=>!e.hidden&&e.textContent)==='2','Rotas tab shows 2 requests');ok((await mg.$$('#vr-panel [data-vra]')).length===2,'manager sees both requests');
+const lis=await mg.$$('#vr-panel > ul > li');let iExt=-1;for(let i=0;i<lis.length;i++)if(/stay on/i.test(await lis[i].innerText()))iExt=i;
+await (await lis[iExt].$('[data-vra]')).click();await mg.waitForTimeout(200);console.log('accept preview:',await mg.$eval('#vr-panel .vr-txt',e=>e.textContent));
+await mg.click('#vr-panel [data-vrgo="yes"]');await mg.waitForTimeout(1500);
+ok(sql(`select e from rotations where id='${XR}'`)===String(XE+7),'accepting adds the week to the rotation');
+ok(sql(`select data->>'st' from vols where person_id='${craig.id}' and data->>'kind'='ext'`)==='accepted','request marked accepted');
+await mg.click('#vr-panel [data-vrd]');await mg.click('#vr-panel [data-vrgo="no"]');await mg.waitForTimeout(300);ok(/reason/i.test(await toast(mg)),'decline needs a reason');
+await mg.fill('#vr-panel [data-vrin="why"]','Workshop is full that fortnight');await mg.click('#vr-panel [data-vrgo="no"]');await mg.waitForTimeout(1500);
+ok(sql(`select data->>'why' from vols where person_id='${craig.id}' and data->>'kind'='dates'`)==='Workshop is full that fortnight','decline saved with reason');
+ok(await mg.$eval('#cr-vr-n',e=>e.hidden),'badge clears when all answered');
+await mg.setViewportSize({width:390,height:900});await mg.click('#vr-panel summary');await mg.screenshot({path:(process.env.SHOTS||'/tmp')+'/vr-mgr.png',fullPage:false});
+ok(await mg.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'no sideways scroll on phone (manager Rotas)');await mg.setViewportSize({width:1100,height:900});
+ok(sql("select count(*) from log where what like 'Accepted Craig Allen%request for extra work%'")==='1','acceptance in history');
+await eng.reload();await eng.waitForTimeout(1500);const eh=await eng.$eval('#cr-v-home',e=>e.innerText);
+ok(/Declined: Workshop is full/.test(eh)&&/Accepted:/.test(eh),'engineer sees both answers on Home');await eng.screenshot({path:(process.env.SHOTS||'/tmp')+'/vr-eng.png',fullPage:true});
+const okb=await eng.$$('#cr-v-home [data-vdel]');await okb[0].click();await eng.waitForTimeout(1500);ok(sql(`select count(*) from vols where person_id='${craig.id}'`)==='1','engineer clears an answer with OK');
 // owner: history readable, names correct
 await own.reload();await own.waitForTimeout(1500);await own.click('[data-crv="set"]');const h=await own.$eval('#hist-panel',e=>e.innerText);console.log('history top:',h.split('\n').slice(1,7).join(' | '));
 // someone not on file: a manager lets them in from the Rotas tab

@@ -73,8 +73,8 @@ Accommodation is keyed by rotation id. A stay runs from the travel-out night to 
 |---|---|
 | Owner | Everything, and can't be demoted or removed. The first person ever to sign in. |
 | Admin | Everything except change the owner. |
-| Manager | See all rotations, training and accommodation. Add engineers, change rotations and accommodation, make offers, decide ideas, and let new engineers in. Can't open Settings, change levels or see the history. |
-| Engineer | See their own Home, training and accommodation, plus everyone's rotations for about 3 months (timeline). Edit their own training, volunteer, add dates they can't work, answer offers, suggest and vote on ideas. |
+| Manager | See all rotations, training and accommodation. Add engineers, change rotations and accommodation, make offers, accept or decline requests for extra work, decide ideas, and let new engineers in. Can't open Settings, change levels or see the history. |
+| Engineer | See their own Home, training and accommodation, plus everyone's rotations for about 3 months (timeline). Edit their own training, ask for extra work (and see the answer), add dates they can't work, answer offers, suggest and vote on ideas. |
 | Viewer | The 3-month timeline only. |
 | Pending | Signed in but not let in yet. Sees nothing. |
 
@@ -98,6 +98,7 @@ Things worth knowing:
 - **First sign-in:** a trigger on `auth.users` makes the very first sign-in the owner. After that, it links a sign-in to an engineer when the email matches `people_private`; anyone else is pending.
 - **History names:** `log.who` is filled in by the server from who is actually signed in. The page's value isn't trusted.
 - **H2S flag:** `people.h2s` follows the training record (trigger).
+- **Requests for extra work** (`vols`): an engineer can add or delete their own, with only the request fields; you and managers answer them (`st`, `why`, `done`), and accepting changes the rota through the normal save.
 - **Answering offers:** engineers can't write rotations, so they answer through `respond_offer(oid, accept)`. When a manager makes an offer, the page works out the exact rota change (`data.result`) and the rows it expects to find (`data.expect`). The function applies the change only if those rows are still unchanged.
 
 ## Setting up from scratch
@@ -129,7 +130,7 @@ The tests run against a **local Postgres 16**. `tests/shim.sql` stands in for th
 
 ```bash
 pip install psycopg2-binary           # once
-python3 tests/rls_test.py             # rebuilds a local "crew" database and checks every access rule (expects PASS 76 FAIL 0)
+python3 tests/rls_test.py             # rebuilds a local "crew" database and checks every access rule (expects PASS 83 FAIL 0)
 ```
 
 The end-to-end test runs the real page in Playwright against `tests/mockrest.py`, a small stand-in for Supabase's REST and sign-in endpoints backed by the same local database:
@@ -141,7 +142,7 @@ python3 tests/mockrest.py 8787 &
 node tests/e2e.js path/to/backup.json      # a backup downloaded from the app (Settings › Backup)
 ```
 
-The e2e test checks the sign-in screens, restoring a backup and reloading it, invites, and that an engineer is linked and sees only their own data. It also covers training saves, refused writes, a manager getting in, making an offer and the engineer accepting it, ideas and votes, letting someone in, the owner linking their record, pre-set levels, and that a manager can't promote themself (expects PASS 50 FAIL 0).
+The e2e test checks the sign-in screens, restoring a backup and reloading it, invites, and that an engineer is linked and sees only their own data. It also covers training saves, refused writes, a manager getting in, making an offer and the engineer accepting it, ideas and votes, letting someone in, the owner linking their record, pre-set levels, requests for extra work (accept, decline with a reason, the engineer seeing the answer), and that a manager can't promote themself (expects PASS 62 FAIL 0).
 
 Backups contain engineers' personal data: keep them out of the repo (`*.json` backups are not to be committed).
 

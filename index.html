@@ -448,6 +448,11 @@ body:not(.role-admin):not(.role-manager) .cr-accsel{pointer-events:none;appearan
 .role-engineer #cr-acc-alert,.role-engineer .cr-panel:has(#cr-acc-where),.role-engineer #cr-acc-n{display:none!important}
 .role-engineer #cr-eng-al{display:none}
 .cr-seg.off{background:transparent;border:2px dashed var(--amber);top:4px;height:18px;box-sizing:border-box}
+.cr-seg.vreq{background:transparent;border:2px dashed var(--good);top:4px;height:18px;box-sizing:border-box}
+body:not(.role-admin):not(.role-manager) .st-only{display:none!important}
+#vr-panel li{flex-wrap:wrap;row-gap:4px}#vr-panel li .nm{flex:1 1 200px;min-width:0}#vr-panel .vr-f{flex:1 1 100%;display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:8px 0 2px}
+#vr-panel .vr-f input:not([type=date]){flex:1 1 200px;min-width:0}#vr-panel .vr-txt{flex:1 1 100%;font-size:13.5px;color:var(--muted)}#vr-panel .vr-txt.bad{color:var(--bad);font-weight:600}
+.cr-list .vr-why,.vr-why{color:var(--bad)}.cr-list .vr-yes,.vr-yes{color:var(--good)}
 /* engineers and viewers: no workshop colours or min/max */
 .cr-cols,.role-engineer .cr-row.lim,.role-viewer .cr-row.lim,.role-engineer .cr-row.cnt,.role-viewer .cr-row.cnt{display:none}
 .role-engineer .cr-cnt,.role-viewer .cr-cnt{background:var(--muted)}
@@ -491,13 +496,13 @@ li.aw-clash{border-left:4px solid var(--bad);flex-wrap:wrap}.aw-cov{flex:1 1 100
         <div class="card cr-head">
           <h2>Crew rota</h2>
           <p id="cr-hdr"></p>
-          <div class="cr-legend"><span><i class="cr-sw w"></i>On site</span><span><i class="cr-sw t"></i>Travel day</span><span><span class="cr-tag h2s" style="margin-left:0">H2S</span>H2S trained (green dot on the timeline)</span></div>
+          <div class="cr-legend"><span><i class="cr-sw w"></i>On site</span><span><i class="cr-sw t"></i>Travel day</span><span><span class="cr-tag h2s" style="margin-left:0">H2S</span>H2S trained (green dot on the timeline)</span><span class="st-only"><i class="cr-sw" style="background:none;border:2px dashed var(--good)"></i>Asked to do extra</span><span class="st-only"><i class="cr-sw" style="background:none;border:2px dashed var(--amber)"></i>Offered</span></div>
         </div>
         <div class="cr-views" role="tablist">
           <button role="tab" data-crv="home" aria-selected="false">Home</button>
           <button role="tab" data-crv="day" aria-selected="true">Who's on</button>
           <button role="tab" data-crv="tl" aria-selected="false">Timeline</button>
-          <button role="tab" data-crv="pp" aria-selected="false">Rotas</button>
+          <button role="tab" data-crv="pp" aria-selected="false">Rotas<b class="cr-count" id="cr-vr-n" hidden></b></button>
           <button role="tab" data-crv="eng" aria-selected="false">Training</button>
           <button role="tab" data-crv="acc" aria-selected="false">Accommodation<b class="cr-count" id="cr-acc-n" hidden></b></button>
           <button role="tab" data-crv="ideas" aria-selected="false">Ideas</button>
@@ -538,6 +543,7 @@ li.aw-clash{border-left:4px solid var(--bad);flex-wrap:wrap}.aw-cov{flex:1 1 100
         <div id="cr-v-pp" class="cr-wrap" hidden>
           <div class="cr-pptop"><input class="cr-search" id="cr-q" placeholder="Search a name" aria-label="Search a name"><button class="btn small" data-cre="newPerson">+ Add person</button></div>
           <div id="cr-edit" class="cr-panel cr-card cr-edit" hidden></div>
+          <div class="cr-panel cr-group" id="vr-panel" hidden></div>
           <div class="cr-panel cr-group" id="pend-panel" hidden></div>
           <div class="cr-panel cr-group" id="inv-panel" hidden></div>
           <div class="cr-panel cr-group" id="aw-panel"></div>
@@ -894,7 +900,7 @@ function renderTL(){
       const room=(r.e-r.s+1)*DAYW,lbl=room>full.length*6?full:room>short.length*6?short:room>wks.length*6?wks:'';
       if (lbl) h+=`<span class="cr-seglbl" style="left:${r.s*DAYW}px" title="${esc(full)}">${esc(lbl)}</span>`;
     });
-    h+=offerBars(p)+awayBars(p)+`</div></div>`;
+    h+=offerBars(p)+volBars(p)+awayBars(p)+`</div></div>`;
   });
   h+=`<div class="cr-row cnt"><div class="cr-name" style="font-size:11px">In workshop</div><div class="cr-track" style="width:${W}px">${shop.map((n,i)=>`<span class="cr-cnt lv-${lvl(n,i)}" style="left:${i*DAYW+1}px" title="${fmt(i)} · ${n} in the workshop (aim ${tg(i).min}–${tg(i).max})">${n}</span>`).join('')}</div></div>`;
   /* the month's min and max under the count, one label per run of days with the same limits */
@@ -1460,7 +1466,7 @@ const OFFER_DAYS=3;
 const offers=()=>rotaData().offers||[],vols=()=>rotaData().vols||[];
 const offExpired=o=>o.status==='pending'&&idxOf(o.created)+OFFER_DAYS<TODAY;
 const offState=o=>offExpired(o)?'expired':o.status;
-function volMatch(pid,X0,w,t,rid){return vols().some(v=>v.pid===pid&&(v.kind==='ext'?((t==='stay'||t==='join')&&v.weeks>=w&&(!v.rid||!rid||v.rid===rid)):((t==='free'||t==='early'||t==='casual')&&idxOf(v.from)<=X0&&idxOf(v.to)>=X0+7*w-1&&idxOf(v.to)>=TODAY)))}
+function volMatch(pid,X0,w,t,rid){return vols().some(v=>v.pid===pid&&!v.st&&(v.kind==='ext'?((t==='stay'||t==='join')&&v.weeks>=w&&(!v.rid||!rid||v.rid===rid)):((t==='free'||t==='early'||t==='casual')&&idxOf(v.from)<=X0&&idxOf(v.to)>=X0+7*w-1&&idxOf(v.to)>=TODAY)))}
 function offerText(o){const rd=rotaData(),p=rd.people.find(x=>x.id===o.pid),r=p&&o.rid&&p.rots.find(x=>x.id===o.rid),c=o.c||{};const ws=w=>`${w} week${w>1?'s':''}`;
   switch(o.t){case 'stay':return `Stay on ${ws(o.w)}: home ${fmt(c.nh)} instead of ${fmt(c.h)}`;
     case 'join':{const n=p&&p.rots.find(x=>x.id===c.nid);return `Stay on ${ws(o.w)} straight into your next rotation, no trip home${n?`, home ${fmt(n.e)}`:''}`}
@@ -1486,7 +1492,7 @@ const offerBars=p=>offers().filter(o=>o.pid===p.id&&offState(o)==='pending').map
 function volText(v,own){const p=rotaData().people.find(x=>x.id===v.pid),r=v.rid&&p&&p.rots.find(x=>x.id===v.rid),wk=`${v.weeks} extra week${v.weeks>1?'s':''}`;
   if(v.kind!=='ext')return `Available ${fmt(idxOf(v.from))} – ${fmt(idxOf(v.to))}`;
   return `${own?'Stay on':'Can stay on'} ${wk} on ${r?`the rotation ${fmtS(r.s)} – ${fmtS(r.e)}`:(own?'my':'their')+' next rotation'}`}
-function offersHtml(){const os=offers().filter(o=>offState(o)==='pending'||idxOf(o.resp||o.created)>=TODAY-14),vs=vols().filter(v=>v.kind==='ext'||idxOf(v.to)>=TODAY);
+function offersHtml(){const os=offers().filter(o=>offState(o)==='pending'||idxOf(o.resp||o.created)>=TODAY-14),vs=vols().filter(volOpen);
   const nm=id=>{const p=rotaData().people.find(x=>x.id===id);return p?`${p.no} ${esc(p.name)}`:'Someone'};
   const st={pending:'Waiting for an answer',accepted:'Accepted',declined:'Declined',expired:'No answer'};
   let h='';
@@ -1499,8 +1505,11 @@ const offDoneAt=o=>o.respAt?new Date(o.respAt):offState(o)==='expired'?dt(idxOf(
 function homeOffers(p){const os=offers().filter(o=>o.pid===p.id&&(offState(o)==='pending'||Date.now()-offDoneAt(o)<48*36e5));if(!os.length)return '';
   return `<div class="cr-panel cr-group" style="border-color:var(--amber)"><h3>Offers for you</h3><ul class="cr-list">${os.map(o=>{const s=offState(o);
     return `<li style="flex-wrap:wrap"><span class="nm">${esc(offerText(o))}</span>${s==='pending'?`<span class="btns"><button class="btn small primary" data-oa="${o.id}">Accept</button><button class="btn small" data-od="${o.id}">Decline</button></span><span class="meta" style="flex:1 1 100%;text-align:left">Please answer by ${fmt(idxOf(o.created)+OFFER_DAYS)}</span>`:`<span class="meta">${{accepted:'Accepted',declined:'Declined',expired:'Not answered in time'}[s]}</span>`}</li>`}).join('')}</ul></div>`}
-function homeVols(p){const vs=vols().filter(v=>v.pid===p.id&&(v.kind==='ext'||idxOf(v.to)>=TODAY)),up=[...p.rots].filter(r=>r.e>=TODAY&&!r.loc).sort((a,b)=>a.s-b.s);
-  return `<div class="cr-panel cr-group"><h3>I can do extra</h3>${vs.length?`<ul class="cr-list">${vs.map(v=>`<li><span class="nm">${volText(v,true)}</span><span class="meta">${esc(v.note||'')}</span><button class="btn small" data-vdel="${v.id}">Remove</button></li>`).join('')}</ul>`:''}
+function homeVols(p){const vs=vols().filter(v=>v.pid===p.id&&(volOpen(v)||volRecent(v))),up=[...p.rots].filter(r=>r.e>=TODAY&&!r.loc).sort((a,b)=>a.s-b.s);
+  const li=v=>v.st==='accepted'?`<li><span class="nm vr-yes">✓ ${volText(v,true)}</span><span class="meta">Accepted: ${esc(v.done||'')}. It's on your rota.</span><button class="btn small" data-vdel="${v.id}">OK</button></li>`
+    :v.st==='declined'?`<li><span class="nm">${volText(v,true)}</span><span class="meta vr-why">Declined: ${esc(v.why||'')}</span><button class="btn small" data-vdel="${v.id}">OK</button></li>`
+    :`<li><span class="nm">${volText(v,true)}</span><span class="meta">Waiting for an answer${v.note?' · '+esc(v.note):''}</span><button class="btn small" data-vdel="${v.id}">Remove</button></li>`;
+  return `<div class="cr-panel cr-group"${vs.some(v=>v.st)?' style="border-color:var(--amber)"':''}><h3>I can do extra</h3>${vs.length?`<ul class="cr-list">${vs.map(li).join('')}</ul>`:''}
     <div class="cv-pick hv" style="padding:0 14px 14px"><select id="hv-kind" aria-label="What you can do"><option value="ext1">Stay on 1 extra week</option><option value="ext2">Stay on 2 extra weeks</option><option value="dates">Available for extra work between dates</option></select>
       ${up.length?`<select id="hv-rot" aria-label="On which rotation">${up.map(r=>`<option value="${r.id}">on rotation ${fmtS(r.s)} – ${fmtS(r.e)}</option>`).join('')}</select>`:''}
       <input type="date" id="hv-from" aria-label="From" hidden><input type="date" id="hv-to" aria-label="To" hidden><input id="hv-note" placeholder="Note (optional)" aria-label="Note" style="flex:1 1 160px"><button class="btn small primary" data-vadd>Add</button></div></div>`}
@@ -1513,6 +1522,61 @@ g('cr-v-home').addEventListener('click',e=>{const t=e.target;const ans=t.closest
     if(k==='dates'){const f=g('hv-from').value,to=g('hv-to').value;if(!f||!to||to<f){toast('Choose the from and to dates');return}Object.assign(v,{kind:'dates',from:f,to})}else Object.assign(v,{kind:'ext',weeks:k==='ext2'?2:1,rid:(g('hv-rot')||{}).value||''});
     const rd=clone(rotaData());rd.vols=[...(rd.vols||[]),v];R=rd;saveR();window.renderRota();renderHome();toast('Thanks, your manager will see it');return}
   const vd=t.closest('[data-vdel]');if(vd){const rd=clone(rotaData());rd.vols=(rd.vols||[]).filter(x=>x.id!==vd.dataset.vdel);R=rd;saveR();window.renderRota();renderHome()}});
+/* ---------- requests for extra work: you or a manager accepts (the rota changes) or declines with a reason ---------- */
+const volOpen=v=>!v.st&&(v.kind==='ext'||idxOf(v.to)>=TODAY);
+const volRecent=v=>!!v.st&&Date.now()-new Date(v.decAt||0)<14*864e5;
+function volRot(p,v){const r=v.rid&&p.rots.find(x=>x.id===v.rid);if(r)return r;return [...p.rots].filter(x=>x.e>=TODAY&&!x.loc).sort((a,b)=>a.s-b.s)[0]}
+/* what accepting would do to rd: {txt, go()} or {err} */
+function volPlan(rd,v,w,f,t){const p=rd.people.find(x=>x.id===v.pid);if(!p)return {err:'That engineer is no longer on the rota.'};
+  if(v.kind==='ext'){const r=volRot(p,v);if(!r||r.e<TODAY)return {err:'They have no rotation coming up to stay on.'};
+    const h=r.d.endsWith('W')?r.e:r.e+1,nh=h+7*w,nx=p.rots.find(x=>x!==r&&x.s>r.s&&x.s<=nh);
+    if(nx)return {err:`That runs into their next rotation (out ${fmtS(nx.s)}). Change it on Rotas instead.`};
+    return {txt:`home ${fmt(nh)} instead of ${fmt(h)}`,go:()=>{const add='#'.repeat(nh-h);r.d=r.d.endsWith('W')?r.d.slice(0,-1)+add+'W':r.d+add+'W';r.e=nh}}}
+  if(!(f>=0)||!(t>=0)||t<f+1)return {err:'Choose an out date and a later home date.'};
+  if(f<TODAY)return {err:'That out date has passed.'};
+  if(t>=N)return {err:'That home date is past the end of the rota.'};
+  const hit=p.rots.find(x=>x.s<=t&&x.e>=f);if(hit)return {err:`They're already on a rotation ${fmtS(hit.s)} – ${fmtS(hit.e)} in those dates.`};
+  return {txt:`out ${fmt(f)}, home ${fmt(t)}`,go:()=>p.rots.push({id:uid(),s:f,e:t,d:'W'+'#'.repeat(t-f-1)+'W',loc:'',note:'Extra work'})}}
+/* the days a request would add, dashed green on the timeline (you and managers only see others' requests) */
+const volBars=p=>vols().filter(v=>v.pid===p.id&&volOpen(v)).map(v=>{let a,b;
+  if(v.kind==='ext'){const r=volRot(p,v);if(!r)return '';a=r.d.endsWith('W')?r.e:r.e+1;b=a+7*v.weeks-1}else{a=Math.max(idxOf(v.from),0);b=idxOf(v.to)}
+  return b>=a?`<span class="cr-seg vreq" style="left:${a*DAYW+1}px;width:${(b-a+1)*DAYW-2}px" title="Asked to do extra: ${esc(volText(v))}"></span>`:''}).join('');
+let vrF={};/* the open form: {id, mode:'yes'|'no', w, f, t, why} */
+function vrForm(v){if(vrF.id!==v.id)return '';
+  if(vrF.mode==='no')return `<div class="vr-f"><input data-vrin="why" maxlength="200" placeholder="Reason (they'll see this)" aria-label="Reason for declining" value="${esc(vrF.why||'')}"><button class="btn small primary" data-vrgo="no">Decline</button><button class="btn small" data-vrgo="x">Cancel</button></div>`;
+  const pl=vrPlan(v);
+  const pick=v.kind==='ext'?`<select data-vrin="w" aria-label="How many extra weeks">${Array.from({length:Math.max(1,v.weeks)},(_,i)=>i+1).map(n=>`<option value="${n}"${n===vrF.w?' selected':''}>Stay on ${n} week${n>1?'s':''}</option>`).join('')}</select>`
+    :`<label class="lbl">Out <input type="date" data-vrin="f" value="${isoOf(vrF.f)}" aria-label="Out"></label><label class="lbl">Home <input type="date" data-vrin="t" value="${isoOf(vrF.t)}" aria-label="Home"></label>`;
+  return `<div class="vr-f">${pick}<button class="btn small primary" data-vrgo="yes"${pl.err?' disabled':''}>Add to rota</button><button class="btn small" data-vrgo="x">Cancel</button><span class="vr-txt${pl.err?' bad':''}">${esc(pl.err||'Adds to the rota: '+pl.txt)}</span></div>`}
+const vrPlan=v=>volPlan(clone(rotaData()),v,vrF.w,vrF.f,vrF.t);
+function renderVolReq(){const b=g('vr-panel'),n=g('cr-vr-n');if(!b)return;const staff=VIEW.role==='admin'||VIEW.role==='manager';
+  const open=staff?vols().filter(volOpen).sort((x,y)=>(x.created||'').localeCompare(y.created||'')):[];
+  if(n){n.hidden=!open.length;n.textContent=open.length}
+  const done=staff?vols().filter(volRecent).sort((x,y)=>(y.decAt||'').localeCompare(x.decAt||'')):[];
+  b.hidden=!open.length&&!done.length;if(b.hidden){b.innerHTML='';return}
+  const who=v=>{const p=rotaData().people.find(x=>x.id===v.pid);return p?`<span class="no">${p.no}</span><span class="nm"><b>${esc(p.name)}</b><br>`:'<span class="no"></span><span class="nm"><b>Someone</b><br>'};
+  const keep=b.querySelector('details[open]');
+  b.innerHTML=`<h3>Requests for extra work</h3>${open.length?`<ul class="cr-list">${open.map(v=>`<li>${who(v)}${esc(volText(v))}${v.note?`<br><span class="meta" style="text-align:left">“${esc(v.note)}”</span>`:''}</span><span class="meta">Asked ${v.created?fmtS(idxOf(v.created)):''}</span>${vrF.id===v.id?'':`<span class="btns"><button class="btn small primary" data-vra="${v.id}">Accept</button><button class="btn small" data-vrd="${v.id}">Decline</button></span>`}${vrForm(v)}</li>`).join('')}</ul>`:'<p class="cr-off">None waiting.</p>'}
+    ${done.length?`<details class="cr-more"${keep?' open':''} style="border-top:1px solid var(--line)"><summary style="padding:10px 14px">Answered in the last 2 weeks · ${done.length}</summary><ul class="cr-list">${done.map(v=>`<li>${who(v)}${esc(volText(v))}</span><span class="meta ${v.st==='accepted'?'vr-yes':'vr-why'}">${v.st==='accepted'?'Accepted: '+esc(v.done||''):'Declined: '+esc(v.why||'')}${v.by?` · ${esc(v.by)}`:''}</span></li>`).join('')}</ul></details>`:''}`}
+g('cr-v-pp').addEventListener('click',e=>{const t=e.target;if(!t.closest)return;
+  const a=t.closest('[data-vra],[data-vrd]');
+  if(a){const v=vols().find(x=>x.id===(a.dataset.vra||a.dataset.vrd));if(!v)return;
+    vrF=a.dataset.vra?{id:v.id,mode:'yes',w:v.weeks||1,f:Math.max(idxOf(v.from||isoOf(TODAY)),TODAY),t:v.to?idxOf(v.to):TODAY+13}:{id:v.id,mode:'no',why:''};
+    renderVolReq();const i=g('vr-panel').querySelector('[data-vrin]');if(i)i.focus();return}
+  const go=t.closest('[data-vrgo]');if(!go)return;const k=go.dataset.vrgo;
+  if(k==='x'){vrF={};renderVolReq();return}
+  const before=rotaData(),rd=clone(before),v=(rd.vols||[]).find(x=>x.id===vrF.id);if(!v||v.st){vrF={};renderVolReq();toast('That request has already been answered');return}
+  const p=rd.people.find(x=>x.id===v.pid),nm=p?p.name:'them',by=(window.SB&&SB.name)||'';
+  if(k==='no'){const why=(vrF.why||'').trim();if(!why){toast('Add a reason so they know why');return}
+    Object.assign(v,{st:'declined',why,dec:isoOf(TODAY),decAt:new Date().toISOString(),by});vrF={};R=rd;saveR();window.renderRota();toast(`Declined. ${nm} will see your reason on their Home.`);return}
+  const pl=volPlan(rd,v,vrF.w,vrF.f,vrF.t);if(pl.err){toast(pl.err);return}
+  pl.go();Object.assign(v,{st:'accepted',done:pl.txt,dec:isoOf(TODAY),decAt:new Date().toISOString(),by});vrF={};R=rd;saveR();window.renderRota();
+  toast(`Added to the rota for ${nm}: ${pl.txt}.${v.kind==='ext'?'':' Give them a room on Accommodation.'}`,7000);if(window.roomWarnSave)window.roomWarnSave(before)});
+g('cr-v-pp').addEventListener('input',e=>{const k=e.target.dataset&&e.target.dataset.vrin;if(!k||!vrF.id)return;const x=e.target.value;
+  if(k==='why'){vrF.why=x;return}vrF[k]=k==='w'?+x:(x?idxOf(x):NaN);
+  const v=vols().find(y=>y.id===vrF.id),box=e.target.closest('.vr-f');if(!v||!box)return;const pl=vrPlan(v),tx=box.querySelector('.vr-txt'),ok=box.querySelector('[data-vrgo="yes"]');
+  tx.textContent=pl.err||'Adds to the rota: '+pl.txt;tx.classList.toggle('bad',!!pl.err);ok.disabled=!!pl.err});
+g('cr-v-pp').addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.dataset&&e.target.dataset.vrin==='why'){e.preventDefault();const b=g('vr-panel').querySelector('[data-vrgo="no"]');if(b)b.click()}});
 /* managers: offer from the planner, or withdraw a pending offer */
 g('cr-cover').addEventListener('click',e=>{const t=e.target;
   const w0=t.closest('[data-ofw]');if(w0){const rd=clone(rotaData());rd.offers=(rd.offers||[]).filter(x=>x.id!==w0.dataset.ofw);R=rd;saveR();window.renderRota();toast('Offer withdrawn');return}
@@ -1637,7 +1701,8 @@ function rotaChanges(o,n,oA,nA){const L=[],pm=a=>new Map(((a&&a.people)||[]).map
   const oo=new Map(arr(o,'offers').map(x=>[x.id,x]));arr(n,'offers').forEach(x=>{const y=oo.get(x.id);if(!y)L.push(`Offered ${nmOf(x.pid)}: ${offerText(x)}`);else if(y.status!==x.status)L.push(`${nmOf(x.pid)} ${x.status} the offer: ${offerText(x)}`)});
   const no=new Set(arr(n,'offers').map(x=>x.id));arr(o,'offers').forEach(x=>{if(!no.has(x.id))L.push(`Withdrew the offer to ${nmOf(x.pid)}: ${offerText(x)}`)});
   const ov=new Set(arr(o,'vols').map(x=>x.id)),nv=new Set(arr(n,'vols').map(x=>x.id));
-  arr(n,'vols').forEach(x=>{if(!ov.has(x.id))L.push(`${nmOf(x.pid)} volunteered: ${volText(x)}`)});arr(o,'vols').forEach(x=>{if(!nv.has(x.id))L.push(`Removed ${nmOf(x.pid)}'s volunteer note: ${volText(x)}`)});
+  arr(n,'vols').forEach(x=>{if(!ov.has(x.id))L.push(`${nmOf(x.pid)} volunteered: ${volText(x)}`)});arr(o,'vols').forEach(x=>{if(!nv.has(x.id)&&!x.st)L.push(`Removed ${nmOf(x.pid)}'s volunteer note: ${volText(x)}`)});
+  const ovm=new Map(arr(o,'vols').map(x=>[x.id,x]));arr(n,'vols').forEach(x=>{const y=ovm.get(x.id);if(y&&!y.st&&x.st)L.push(x.st==='accepted'?`Accepted ${nmOf(x.pid)}'s request for extra work: ${x.done||volText(x)}`:`Declined ${nmOf(x.pid)}'s request for extra work (${volText(x)}): ${x.why||''}`)});
   const ott=(o&&o.targets)||{},ntt=(n&&n.targets)||{},mk=[...new Set([...Object.keys(ott),...Object.keys(ntt)])].filter(k=>stab(ott[k]||null)!==stab(ntt[k]||null)).sort();
   if(mk.length)L.push(`Changed the workshop min/max for ${mk.map(k=>{const [y,m]=k.split('-');return MON[m-1]+' '+y}).join(', ')}`);
   if(stab((o&&o.access)||null)!==stab((n&&n.access)||null))L.push('Changed which tabs each level can see');
@@ -1784,7 +1849,7 @@ function renderWeek(){const b=g('wk-sum');if(!b)return;if(!(VIEW.role==='admin'|
   trav.sort((x,y)=>x[0]-y[0]||x[2].no-y[2].no);
   const byDay={};trav.forEach(([d,k,p])=>{(byDay[d]=byDay[d]||{out:[],home:[]})[k].push(p.name)});
   const need=stays.filter(s=>s.a>=TODAY&&s.a<=TODAY+7&&!locOf(s)).length,cl=roomClashes(rotaData()).length;
-  const pend=offers().filter(o=>offState(o)==='pending').length;
+  const pend=offers().filter(o=>offState(o)==='pending').length,vreq=vols().filter(volOpen).length;
   const ideasW=feat('ideas')&&ideaWinOn()?ideas().filter(i=>ideaLive(i)&&!ideaVoting(i)).length:0;
   const red=[];ppl.forEach(p=>TRAIN.filter(t=>t.crit).forEach(t=>{const v=(p.tr||{})[t.k];if(!v||!v.exp)return;const d=idxOf(v.exp)-TODAY;if(d<=30)red.push(`${p.name}: ${t.l} ${d<0?'expired':'expires'} ${expTxt(v.exp)}`)}));
   const row=(ok,txt,go)=>`<li class="${ok?'':'wk-bad'}"><span class="nm">${txt}</span>${go?`<button class="btn small" data-wkgo="${go}">Open</button>`:''}</li>`;
@@ -1792,6 +1857,7 @@ function renderWeek(){const b=g('wk-sum');if(!b)return;if(!(VIEW.role==='admin'|
     <li style="flex-wrap:wrap"><span class="nm">Travel</span><span class="meta" style="flex:1 1 100%;text-align:left">${Object.keys(byDay).length?Object.keys(byDay).map(d=>`<b>${fmtS(+d)}</b>: ${byDay[d].out.length?'out '+esc(byDay[d].out.join(', ')):''}${byDay[d].out.length&&byDay[d].home.length?'; ':''}${byDay[d].home.length?'home '+esc(byDay[d].home.join(', ')):''}`).join('<br>'):'Nobody travels this week.'}</span></li>
     ${row(!need&&!cl,need||cl?[need?`${need} arriving in the next 7 days without a room`:'',cl?`${cl} room double-booking${cl>1?'s':''}`:''].filter(Boolean).join(' · '):'Rooms: everyone arriving has one','acc')}
     ${row(!pend,pend?`${pend} offer${pend>1?'s':''} waiting for an answer`:'No offers waiting','tl')}
+    ${row(!vreq,vreq?`${vreq} request${vreq>1?'s':''} for extra work to answer`:'No requests for extra work','pp')}
     ${ideasW?row(false,`${ideasW} idea${ideasW>1?'s':''} waiting for a decision`,'ideas'):''}
     ${row(!red.length,red.length?`Red training in the next 30 days: ${esc(red.join('; '))}`:'No red training due in the next 30 days','eng')}</ul>`}
 document.addEventListener('click',e=>{const t=e.target.closest&&e.target.closest('[data-wkgo]');if(t)window.crShow(t.dataset.wkgo)});
@@ -1821,7 +1887,7 @@ window.offerPlan=o=>{const cur=rotaData(),sim=clone(cur);let ok=false;try{ok=!!a
   let text="";try{text=offerText(o)}catch(e){}
   return {...o,text,...(ok?{result:{put,del},expect}:{})}};
 window.renderRota=()=>{const sig=JSON.stringify([rotaData(),A,VIEW]);if(sig===lastSig)return;lastSig=sig;
-  shareMe();rebuild();renderHome();tgMemo={};if(cur>N-1)cur=N-1;renderDay();renderTL();renderTargets();renderCover();renderPeople(g('cr-q').value);renderEng();renderAccom();renderAwayPanel();renderHist();renderIdeas();renderFeat();renderMiss();renderWeek();};
+  shareMe();rebuild();renderHome();tgMemo={};if(cur>N-1)cur=N-1;renderDay();renderTL();renderTargets();renderCover();renderPeople(g('cr-q').value);renderEng();renderAccom();renderAwayPanel();renderVolReq();renderHist();renderIdeas();renderFeat();renderMiss();renderWeek();};
 window.renderRota();
 })();
 </script>

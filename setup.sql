@@ -192,11 +192,14 @@ create policy set_write on public.settings for all
 create policy off_read  on public.offers for select using (public.is_staff() or person_id = public.my_person());
 create policy off_write on public.offers for all using (public.is_staff()) with check (public.is_staff());
 
--- "I can do extra": engineers add and remove their own
+-- "I can do extra": engineers add and remove their own requests; only you and managers answer them
+-- (an engineer's new request may hold only these fields, so it can't arrive already accepted)
 create policy vol_read  on public.vols for select using (public.is_staff() or person_id = public.my_person());
-create policy vol_write on public.vols for all
-  using (public.is_staff() or person_id = public.my_person())
-  with check (public.is_staff() or person_id = public.my_person());
+create policy vol_staff on public.vols for all using (public.is_staff()) with check (public.is_staff());
+create policy vol_add   on public.vols for insert with check (
+  person_id = public.my_person() and public.my_role() = 'engineer'
+  and (data - array['id','pid','kind','weeks','rid','from','to','note','created']) = '{}'::jsonb);
+create policy vol_del   on public.vols for delete using (person_id = public.my_person());
 
 -- ideas
 create or replace function public.ideas_window_on() returns boolean
