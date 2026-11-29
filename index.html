@@ -375,6 +375,8 @@ input.bad{border-color:var(--danger);outline-color:var(--danger)}
 .cr-list .cr-trrow{flex:1 1 100%;margin-left:38px}
 .cr-train{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px}
 .cr-tr{display:flex;flex-direction:column;gap:4px;align-items:flex-start}
+.cr-tr{min-width:0;align-items:stretch!important}.cr-tr *{max-width:100%;box-sizing:border-box}.cr-tr input:not([type=checkbox]),.cr-tr select{width:100%;min-width:0}.cr-tr label{min-width:0}.cr-tr .tog{width:100%;justify-content:flex-start;text-align:left}
+@media (max-width:640px){.cr-train{grid-template-columns:repeat(2,minmax(0,1fr))}#cr-myed{padding:0 0 10px!important}#cr-myed #hm-ed{border:0;background:none;box-shadow:none}}
 .tr-sec{grid-column:1/-1;margin:10px 0 0;font:600 12px var(--f-sans,inherit);letter-spacing:.08em;text-transform:uppercase;color:var(--steel)}
 .cr-train .tr-sec{border-bottom:1px solid var(--line);padding-bottom:4px}
 #cr-mytr .tr-sec,.hm-tr .tr-sec{padding:10px 14px 4px;margin:0;border-top:1px solid var(--line)}.hm-tr{margin-top:8px}.hm-tr .mytr li{padding-top:8px;padding-bottom:8px}
@@ -471,7 +473,7 @@ body:not(.role-admin) .ad-only{display:none}
 body:not(.role-admin):not(.role-manager) #aw-panel{display:none}
 .aw-d{display:flex;align-items:center;gap:4px}.aw-d input{width:auto}
 body:not(.role-engineer) #cr-mytr,.role-engineer #cr-v-eng .cr-scroll,.role-engineer #cr-v-eng .eng-key{display:none}
-.mytr li{border-left:4px solid var(--good)}.mytr li.tr-warn{border-left-color:var(--amber)}.mytr li.tr-bad{border-left-color:var(--bad)}
+.mytr li{border-left:4px solid var(--good);flex-direction:column;align-items:flex-start;gap:2px}.mytr li .nm,.mytr li .meta{text-align:left;white-space:normal;flex:none;max-width:100%}.mytr li.tr-warn{border-left-color:var(--amber)}.mytr li.tr-bad{border-left-color:var(--bad)}
 .mytr li.tr-warn .meta{color:var(--amber);font-weight:600}.mytr li.tr-bad .meta{color:var(--bad);font-weight:600}
 .histl li{flex-wrap:wrap;row-gap:2px}.histl li .nm{font-weight:500;flex:1 1 260px}.histl li .meta{flex:0 1 auto;margin-left:auto}
 .aw-f input.clash{border-color:var(--bad);color:var(--bad);background:color-mix(in srgb,var(--bad) 12%,var(--sunk))}.aw-msg{flex:1 1 100%;color:var(--bad);font-weight:600;font-size:13.5px}.aw-msg:empty{display:none}
