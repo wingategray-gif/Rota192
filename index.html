@@ -1543,6 +1543,9 @@ function volPlan(rd,v,w,f,t){const p=rd.people.find(x=>x.id===v.pid);if(!p)retur
   if(!(f>=0)||!(t>=0)||t<f+1)return {err:'Choose an out date and a later home date.'};
   if(f<TODAY)return {err:'That out date has passed.'};
   if(t>=N)return {err:'That home date is past the end of the rota.'};
+  /* starts while they're still there (or the day after): stay on instead of a new trip */
+  const ex=p.rots.find(x=>x.s<f&&x.e>=f-1&&x.e<t&&x.e>=TODAY);
+  if(ex&&!p.rots.some(x=>x!==ex&&x.s<=t&&x.e>=f))return {txt:`home ${fmt(t)} instead of ${fmt(ex.e)}`,go:()=>{ex.d=(ex.d.endsWith('W')?ex.d.slice(0,-1)+'#':ex.d)+'#'.repeat(t-ex.e-1)+'W';ex.e=t}};
   const hit=p.rots.find(x=>x.s<=t&&x.e>=f);if(hit)return {err:`They're already on a rotation ${fmtS(hit.s)} – ${fmtS(hit.e)} in those dates.`};
   return {txt:`out ${fmt(f)}, home ${fmt(t)}`,go:()=>p.rots.push({id:uid(),s:f,e:t,d:'W'+'#'.repeat(t-f-1)+'W',loc:'',note:'Extra work'})}}
 /* the days a request would add, dashed green on the timeline (you and managers only see others' requests) */
