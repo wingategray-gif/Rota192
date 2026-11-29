@@ -375,6 +375,9 @@ input.bad{border-color:var(--danger);outline-color:var(--danger)}
 .cr-list .cr-trrow{flex:1 1 100%;margin-left:38px}
 .cr-train{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px}
 .cr-tr{display:flex;flex-direction:column;gap:4px;align-items:flex-start}
+.tr-sec{grid-column:1/-1;margin:10px 0 0;font:600 12px var(--f-sans,inherit);letter-spacing:.08em;text-transform:uppercase;color:var(--steel)}
+.cr-train .tr-sec{border-bottom:1px solid var(--line);padding-bottom:4px}
+#cr-mytr .tr-sec,.hm-tr .tr-sec{padding:10px 14px 4px;margin:0;border-top:1px solid var(--line)}.hm-tr{margin-top:8px}.hm-tr .mytr li{padding-top:8px;padding-bottom:8px}
 .cr-tr input[type=date]{padding:5px 8px;font-size:13.5px}
 .cr-mx{border-collapse:collapse;font-size:13px;white-space:nowrap;width:100%}
 .cr-mx th{font:600 10.5px var(--f-display);letter-spacing:.06em;text-transform:uppercase;color:var(--muted);padding:6px;text-align:center;white-space:normal;min-width:64px;vertical-align:bottom;border-bottom:1px solid var(--line)}
@@ -738,6 +741,12 @@ const SEED = [];
 const H2S = new Set();
 /* training each engineer can hold; those marked exp carry an expiry date */
 const TRAIN=[{k:'vca',l:'VCA',exp:1,crit:1,na:'vop'},{k:'vop',l:'VCA VOL',exp:1,crit:1},{k:'nam',l:'NAM Training'},{k:'h2s',l:'H2S',exp:1,crit:1},{k:'iso',l:'Safe isolation',na:'bs7909',done:1},{k:'bs7909',l:'BS7909',done:1},{k:'bs7671',l:'BS7671',done:1},{k:'hv',l:'HV Switching',done:1,exp:1,valid:3},{k:'ins',l:'Insurance',exp:1,crit:1},{k:'l3e',l:'Electrical L3'},{k:'l3m',l:'Mechanical L3'},{k:'fa',l:'First Aid',exp:1,na:'bst',alt:'efa'},{k:'sea',l:'Sea Survival',exp:1,na:'bst'},{k:'fire',l:'Fire Safety',exp:1,na:'bst'},{k:'med',l:'Medical',exp:1},{k:'bst',l:'BST',exp:1},{k:'efa',l:'EFA',exp:1},{k:'art',l:'ART',exp:1},{k:'huet',l:'HUET',exp:1}];
+/* sections, in this order: the list follows them everywhere (Home, Training tab, edit forms, the table) */
+const TR_SECT=[['Essential',['vca','vop','nam','ins']],['Electrical',['iso','bs7909','bs7671','hv','l3e']],['Mechanical',['l3m']],['Safety',['h2s','fa','fire']],['Offshore',['med','bst','sea','efa','art','huet']]];
+TRAIN.forEach(t=>{const g=TR_SECT.find(x=>x[1].includes(t.k));t.g=g?g[0]:'Other'});
+TRAIN.sort((a,b)=>{const o=t=>{const i=TR_SECT.findIndex(x=>x[0]===t.g);return (i<0?99:i)*100+(i<0?0:TR_SECT[i][1].indexOf(t.k))};return o(a)-o(b)});
+/* split a list of courses into [section, courses] in order */
+const trSects=list=>{const out=[];list.forEach(t=>{const l=out[out.length-1];if(l&&l[0]===t.g)l[1].push(t);else out.push([t.g,[t]])});return out};
 const T_H2S=TRAIN.find(t=>t.k==='h2s');
 function trMissing(box,h){const a=h?['htk','hte','htd']:['trk','tre','trd'],miss=[];box.querySelectorAll('input.bad').forEach(i=>i.classList.remove('bad'));
   box.querySelectorAll(`[data-${a[0]}]`).forEach(c=>{if(!c.checked)return;const k=c.dataset[a[0]],t=TRAIN.find(x=>x.k===k);if(!t)return;
@@ -1031,7 +1040,7 @@ function myTrClick(e){const box=e.currentTarget,t=e.target;
 g('cr-v-home').addEventListener('click',myTrClick);g('cr-v-eng').addEventListener('click',myTrClick);
 let homeEd=false;
 function homeForm(p){return `<div class="cr-panel cr-group" id="hm-ed"><h3>Edit my training</h3><p class="cr-note" style="padding:0 14px 8px">Tick what you hold. Where a date box shows under a tick it must be filled in. A manager will see that you changed it.</p>
-    <div class="cr-train" style="padding:0 14px">${TRAIN.map(t=>{const v=(p.tr||{})[t.k];return `<div class="cr-tr"><label class="tog"><input type="checkbox" data-htk="${t.k}" ${v?'checked':''}>${t.l}</label>${t.done?doneHTML('htd',t,v):''}${t.exp?(t.k==='ins'||t.valid?insExpHTML('hte',v,t.k):`<input type="date" data-hte="${t.k}" value="${v&&v.exp||''}" aria-label="${t.l} expiry date">`):''}</div>${t.k==='ins'?insHTML(v):''}`}).join('')}</div>
+    <div class="cr-train" style="padding:0 14px">${TRAIN.map((t,i)=>{const v=(p.tr||{})[t.k];return `${!i||TRAIN[i-1].g!==t.g?`<h4 class="tr-sec">${t.g}</h4>`:''}<div class="cr-tr"><label class="tog"><input type="checkbox" data-htk="${t.k}" ${v?'checked':''}>${t.l}</label>${t.done?doneHTML('htd',t,v):''}${t.exp?(t.k==='ins'||t.valid?insExpHTML('hte',v,t.k):`<input type="date" data-hte="${t.k}" value="${v&&v.exp||''}" aria-label="${t.l} expiry date">`):''}</div>${t.k==='ins'?insHTML(v):''}`}).join('')}</div>
     <div class="btns" style="padding:12px 14px 14px"><button class="btn small primary" data-hsave>Save my training</button><button class="btn small" data-hcancel>Cancel</button></div></div>`}
 function renderHome(){const box=g('hm-me');if(!box)return;const p=VIEW.role!=='viewer'&&VIEW.pid&&rotaData().people.find(x=>x.id===VIEW.pid);
   if(!p){box.innerHTML='';return}
@@ -1051,7 +1060,7 @@ function renderHome(){const box=g('hm-me');if(!box)return;const p=VIEW.role!=='v
       return (first?`<ul class="cr-list">${rLi(first)}</ul>`:'<p class="cr-off">Nothing booked ahead.</p>')+dd(later.length,'later rotation',later)})():'<p class="cr-off">No rotations yet.</p>'}</div>
     <div class="cr-panel cr-group"><h3>My accommodation</h3>${myStays.length?`<ul class="cr-list">${myStays.slice(0,1).map(stLi).join('')}</ul>${myStays.length>1?`<details class="cr-more" style="border-top:1px solid var(--line)"><summary style="padding:10px 14px">${myStays.length-1} later stay${myStays.length>2?'s':''}</summary><ul class="cr-list">${myStays.slice(1).map(stLi).join('')}</ul></details>`:''}`:'<p class="cr-off">Nothing booked for upcoming rotations yet.</p>'}</div>
     ${homeEd?homeForm(p):''}<div class="cr-panel cr-group"${homeEd?' hidden':''}><div class="cr-accbar" style="padding-bottom:0"><h3 style="padding:0">My training</h3><button class="btn small" data-hedit>Edit my training</button></div>${due.length?`<ul class="cr-al">${due.map(x=>`<li class="${x.st}">${x.t.l}${trWord(p,x.t)?' '+trWord(p,x.t):''} ${expTxt(p.tr[x.t.k].exp)}</li>`).join('')}</ul>`:'<ul class="cr-al"><li class="good">Nothing expired or due within 60 days.</li></ul>'}
-      ${trMissData(p).length?`<p class="cr-note" style="padding:0 14px 8px;color:var(--bad);font-weight:600">Dates to add: ${trMissData(p).join(", ")}. Tap Edit my training.</p>`:""}<div class="cr-trrow" style="padding:0 14px 14px">${held.map(t=>{const v=p.tr[t.k];return `<span class="cr-tag ${trState(p,t)==='warn'?'t':'h2s'}">${t.l}${t.exp&&v.exp?' · '+expTxt(v.exp):v.done?' · done '+expTxt(v.done):''}</span>`}).join('')||'<span class="sub">No training recorded yet.</span>'}</div>${insLine(p.tr&&p.tr.ins)?`<p class="cr-note" style="padding:0 14px 14px">Insurance: ${esc(insLine(p.tr.ins))}</p>`:''}</div>${homeVols(p)}${homeAway(p)}${homeIdeas()}`;
+      ${trMissData(p).length?`<p class="cr-note" style="padding:0 14px 8px;color:var(--bad);font-weight:600">Dates to add: ${trMissData(p).join(", ")}. Tap Edit my training.</p>`:""}<div class="hm-tr">${myTrHTML(p)}</div></div>${homeVols(p)}${homeAway(p)}${homeIdeas()}`;
 }
 function show(v){
   ['home','day','tl','pp','eng','acc','ideas','set'].forEach(k=>{
@@ -1130,7 +1139,7 @@ function renderEdit(err){
       <div><label class="tog"><input type="checkbox" id="cre-na" ${p&&p.na?'checked':''}>Not available for the rota</label>
       <p class="note" style="margin-top:4px">They stay on file with their training. Any rotation already booked still runs to its end, but they can't be given new ones and aren't counted as free in the cover suggestions.</p></div>
       <span class="lbl">Training (tick what they hold; add the expiry date where there is one)</span>
-      <div class="cr-train">${TRAIN.map(t=>{const v=p&&p.tr?p.tr[t.k]:(p&&p.h2s&&t.k==='h2s'?{exp:''}:null);return `<div class="cr-tr"><label class="tog"><input type="checkbox" data-trk="${t.k}" ${v?'checked':''}>${t.l}</label>${t.done?doneHTML('trd',t,v):''}${t.exp?(t.k==='ins'||t.valid?insExpHTML('tre',v,t.k):`<input type="date" data-tre="${t.k}" value="${v&&v.exp||''}" aria-label="${t.l} expiry date" title="${t.l} expiry date">`):''}</div>${t.k==='ins'?insHTML(v):''}`}).join('')}</div>
+      <div class="cr-train">${TRAIN.map((t,i)=>{const v=p&&p.tr?p.tr[t.k]:(p&&p.h2s&&t.k==='h2s'?{exp:''}:null);return `${!i||TRAIN[i-1].g!==t.g?`<h4 class="tr-sec">${t.g}</h4>`:''}<div class="cr-tr"><label class="tog"><input type="checkbox" data-trk="${t.k}" ${v?'checked':''}>${t.l}</label>${t.done?doneHTML('trd',t,v):''}${t.exp?(t.k==='ins'||t.valid?insExpHTML('tre',v,t.k):`<input type="date" data-tre="${t.k}" value="${v&&v.exp||''}" aria-label="${t.l} expiry date" title="${t.l} expiry date">`):''}</div>${t.k==='ins'?insHTML(v):''}`}).join('')}</div>
       ${p?'':`<p class="note">First rotation (optional, add more later)</p><div class="btns"><label class="tog"><input type="checkbox" id="cre-wantrot" checked>Add a rotation now</label></div>${edRotFields(null)}`}`;
   } else {
     h=`<h3>${r?'Edit rotation':'New rotation'} · ${esc(p.name)}</h3>${edRotFields(r)}
@@ -1683,12 +1692,12 @@ document.addEventListener('click',e=>{const t=e.target;if(!t.closest)return;
 
 /* ---------- an engineer's own training, as a list of what they've ticked ---------- */
 function myTrHTML(p){const tk=TRAIN.filter(t=>(p.tr||{})[t.k]);if(!tk.length)return '<p class="cr-off">No training recorded yet. Use Edit my training to add it.</p>';
-  return `<ul class="cr-list mytr">${tk.map(t=>{const v=p.tr[t.k],st=trState(p,t),w=trWord(p,t);let d;
+  return trSects(tk).map(([sn,ts])=>`<h4 class="tr-sec">${sn}</h4><ul class="cr-list mytr">${ts.map(t=>{const v=p.tr[t.k],st=trState(p,t),w=trWord(p,t);let d;
     if(t.exp&&v.exp)d=(v.done?`Completed ${expTxt(v.done)} · `:'')+(t.valid&&trPast(p,t)?`renew by ${expTxt(v.exp)}`:`${w||'expires'} ${expTxt(v.exp)}`);
     else if(v.done)d=`Completed ${expTxt(v.done)}`;else d='Held';
     if(t.k==='ins'&&insLine(v))d+=' · '+insLine(v);
     const ms=trMissData(p).includes(t.l);if(ms)d=(t.k==='ins'?'Issue':t.done&&(t.valid||!t.exp)?'Completed':'Expiry')+' date missing';
-    return `<li class="tr-${ms?'bad':st||'ok'}"><span class="nm">${t.l}</span><span class="meta">${esc(d)}</span></li>`}).join('')}</ul>`}
+    return `<li class="tr-${ms?'bad':st||'ok'}"><span class="nm">${t.l}</span><span class="meta">${esc(d)}</span></li>`}).join('')}</ul>`).join('')}
 
 /* ---------- change history: who changed what, kept with the rota ---------- */
 const roomLab=id=>{if(!id)return 'not booked';const rm=ROOMS.find(x=>x.id===id);if(rm)return rm.label;const h=HOTELS().find(x=>x.id===id);if(h)return h.name;return id==='none'?'not needed':id};
