@@ -375,7 +375,7 @@ input.bad{border-color:var(--danger);outline-color:var(--danger)}
 .cr-list .cr-trrow{flex:1 1 100%;margin-left:38px}
 .cr-train{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px}
 .cr-tr{display:flex;flex-direction:column;gap:4px;align-items:flex-start}
-.cr-tr{min-width:0;align-items:stretch!important}.cr-tr *{max-width:100%;box-sizing:border-box}.cr-tr input:not([type=checkbox]),.cr-tr select{width:100%;min-width:0}.cr-tr label{min-width:0}.cr-tr .tog{width:100%;justify-content:flex-start;text-align:left}
+.cr-tr{min-width:0;align-items:stretch!important}.cr-tr .tr-nn{display:none;font-size:13px;color:var(--muted)}.cr-tr.nn .tr-nn{display:block}.cr-tr.nn>:not(.tr-nn){display:none!important}.cr-tr *{max-width:100%;box-sizing:border-box}.cr-tr input:not([type=checkbox]),.cr-tr select{width:100%;min-width:0}.cr-tr label{min-width:0}.cr-tr .tog{width:100%;justify-content:flex-start;text-align:left}
 @media (max-width:640px){.cr-train{grid-template-columns:repeat(2,minmax(0,1fr))}#cr-myed{padding:0 0 10px!important}#cr-myed #hm-ed{border:0;background:none;box-shadow:none}}
 .tr-sec{grid-column:1/-1;margin:10px 0 0;font:600 12px var(--f-sans,inherit);letter-spacing:.08em;text-transform:uppercase;color:var(--steel)}
 .cr-train .tr-sec{border-bottom:1px solid var(--line);padding-bottom:4px}
@@ -743,6 +743,9 @@ const SEED = [];
 const H2S = new Set();
 /* training each engineer can hold; those marked exp carry an expiry date */
 const TRAIN=[{k:'vca',l:'VCA',exp:1,crit:1,na:'vop'},{k:'vop',l:'VCA VOL',exp:1,crit:1},{k:'nam',l:'NAM Training'},{k:'h2s',l:'H2S',exp:1,crit:1},{k:'iso',l:'Safe isolation',na:'bs7909',done:1},{k:'bs7909',l:'BS7909',done:1},{k:'bs7671',l:'BS7671',done:1},{k:'hv',l:'HV Switching',done:1,exp:1,valid:3},{k:'ins',l:'Insurance',exp:1,crit:1},{k:'l3e',l:'Electrical L3'},{k:'l3m',l:'Mechanical L3'},{k:'fa',l:'First Aid',exp:1,na:'bst',alt:'efa'},{k:'sea',l:'Sea Survival',exp:1,na:'bst'},{k:'fire',l:'Fire Safety',exp:1,na:'bst'},{k:'med',l:'Medical',exp:1},{k:'bst',l:'BST',exp:1},{k:'efa',l:'EFA',exp:1},{k:'art',l:'ART',exp:1},{k:'huet',l:'HUET',exp:1}];
+document.addEventListener('change',e=>{const c=e.target;if(!c.matches||!c.matches('[data-htk],[data-trk]'))return;const box=c.closest('.cr-train');if(!box)return;
+  box.querySelectorAll('.cr-tr[data-trna]').forEach(r=>{const k=r.dataset.trna,cv=box.querySelector(`[data-htk="${k}"],[data-trk="${k}"]`),on=!!(cv&&cv.checked);r.classList.toggle('nn',on);
+    if(on){const own=r.querySelector('[data-htk],[data-trk]');if(own)own.checked=false;r.querySelectorAll('input.bad').forEach(i=>i.classList.remove('bad'))}})});
 /* sections, in this order: the list follows them everywhere (Home, Training tab, edit forms, the table) */
 const TR_SECT=[['General',['vca','vop','nam','h2s','ins']],['Electrical',['iso','bs7909','bs7671','hv','l3e']],['Mechanical',['l3m']],['Additional',['fire','fa','med','bst','sea','efa','art','huet']]];
 TRAIN.forEach(t=>{const g=TR_SECT.find(x=>x[1].includes(t.k));t.g=g?g[0]:'Other'});
@@ -751,7 +754,7 @@ TRAIN.sort((a,b)=>{const o=t=>{const i=TR_SECT.findIndex(x=>x[0]===t.g);return (
 const trSects=list=>{const out=[];list.forEach(t=>{const l=out[out.length-1];if(l&&l[0]===t.g)l[1].push(t);else out.push([t.g,[t]])});return out};
 const T_H2S=TRAIN.find(t=>t.k==='h2s');
 function trMissing(box,h){const a=h?['htk','hte','htd']:['trk','tre','trd'],miss=[];box.querySelectorAll('input.bad').forEach(i=>i.classList.remove('bad'));
-  box.querySelectorAll(`[data-${a[0]}]`).forEach(c=>{if(!c.checked)return;const k=c.dataset[a[0]],t=TRAIN.find(x=>x.k===k);if(!t)return;
+  box.querySelectorAll(`[data-${a[0]}]`).forEach(c=>{if(!c.checked||c.closest('.cr-tr.nn'))return;const k=c.dataset[a[0]],t=TRAIN.find(x=>x.k===k);if(!t)return;
     const need=[];if(k==='ins')need.push(box.querySelector('[data-ins="issued"]'));else{if(t.exp&&!t.valid)need.push(box.querySelector(`[data-${a[1]}="${k}"]`));if(t.done)need.push(box.querySelector(`[data-${a[2]}="${k}"]`))}
     const gap=need.filter(i=>i&&!i.value);gap.forEach(i=>i.classList.add('bad'));if(gap.length)miss.push(t.l)});
   return miss.length?`Add the date for ${miss.join(', ')}`:''}
@@ -1042,7 +1045,7 @@ function myTrClick(e){const box=e.currentTarget,t=e.target;
 g('cr-v-home').addEventListener('click',myTrClick);g('cr-v-eng').addEventListener('click',myTrClick);
 let homeEd=false;
 function homeForm(p){return `<div class="cr-panel cr-group" id="hm-ed"><h3>Edit my training</h3><p class="cr-note" style="padding:0 14px 8px">Tick what you hold. Where a date box shows under a tick it must be filled in. A manager will see that you changed it.</p>
-    <div class="cr-train" style="padding:0 14px">${TRAIN.map((t,i)=>{const v=(p.tr||{})[t.k];return `${!i||TRAIN[i-1].g!==t.g?`<h4 class="tr-sec">${t.g}</h4>`:''}<div class="cr-tr"><label class="tog"><input type="checkbox" data-htk="${t.k}" ${v?'checked':''}>${t.l}</label>${t.done?doneHTML('htd',t,v):''}${t.exp?(t.k==='ins'||t.valid?insExpHTML('hte',v,t.k):`<input type="date" data-hte="${t.k}" value="${v&&v.exp||''}" aria-label="${t.l} expiry date">`):''}</div>${t.k==='ins'?insHTML(v):''}`}).join('')}</div>
+    <div class="cr-train" style="padding:0 14px">${TRAIN.map((t,i)=>{const v=(p.tr||{})[t.k];return `${!i||TRAIN[i-1].g!==t.g?`<h4 class="tr-sec">${t.g}</h4>`:''}<div class="cr-tr${t.na&&p&&(p.tr||{})[t.na]?' nn':''}"${t.na?` data-trna="${t.na}"`:''}><span class="tr-nn">${t.l}: not needed, ${TRAIN.find(x=>x.k===t.na)?.l||''} covers it</span><label class="tog"><input type="checkbox" data-htk="${t.k}" ${v?'checked':''}>${t.l}</label>${t.done?doneHTML('htd',t,v):''}${t.exp?(t.k==='ins'||t.valid?insExpHTML('hte',v,t.k):`<input type="date" data-hte="${t.k}" value="${v&&v.exp||''}" aria-label="${t.l} expiry date">`):''}</div>${t.k==='ins'?insHTML(v):''}`}).join('')}</div>
     <div class="btns" style="padding:12px 14px 14px"><button class="btn small primary" data-hsave>Save my training</button><button class="btn small" data-hcancel>Cancel</button></div></div>`}
 function renderHome(){const box=g('hm-me');if(!box)return;const p=VIEW.role!=='viewer'&&VIEW.pid&&rotaData().people.find(x=>x.id===VIEW.pid);
   if(!p){box.innerHTML='';return}
@@ -1141,7 +1144,7 @@ function renderEdit(err){
       <div><label class="tog"><input type="checkbox" id="cre-na" ${p&&p.na?'checked':''}>Not available for the rota</label>
       <p class="note" style="margin-top:4px">They stay on file with their training. Any rotation already booked still runs to its end, but they can't be given new ones and aren't counted as free in the cover suggestions.</p></div>
       <span class="lbl">Training (tick what they hold; add the expiry date where there is one)</span>
-      <div class="cr-train">${TRAIN.map((t,i)=>{const v=p&&p.tr?p.tr[t.k]:(p&&p.h2s&&t.k==='h2s'?{exp:''}:null);return `${!i||TRAIN[i-1].g!==t.g?`<h4 class="tr-sec">${t.g}</h4>`:''}<div class="cr-tr"><label class="tog"><input type="checkbox" data-trk="${t.k}" ${v?'checked':''}>${t.l}</label>${t.done?doneHTML('trd',t,v):''}${t.exp?(t.k==='ins'||t.valid?insExpHTML('tre',v,t.k):`<input type="date" data-tre="${t.k}" value="${v&&v.exp||''}" aria-label="${t.l} expiry date" title="${t.l} expiry date">`):''}</div>${t.k==='ins'?insHTML(v):''}`}).join('')}</div>
+      <div class="cr-train">${TRAIN.map((t,i)=>{const v=p&&p.tr?p.tr[t.k]:(p&&p.h2s&&t.k==='h2s'?{exp:''}:null);return `${!i||TRAIN[i-1].g!==t.g?`<h4 class="tr-sec">${t.g}</h4>`:''}<div class="cr-tr${t.na&&p&&(p.tr||{})[t.na]?' nn':''}"${t.na?` data-trna="${t.na}"`:''}><span class="tr-nn">${t.l}: not needed, ${TRAIN.find(x=>x.k===t.na)?.l||''} covers it</span><label class="tog"><input type="checkbox" data-trk="${t.k}" ${v?'checked':''}>${t.l}</label>${t.done?doneHTML('trd',t,v):''}${t.exp?(t.k==='ins'||t.valid?insExpHTML('tre',v,t.k):`<input type="date" data-tre="${t.k}" value="${v&&v.exp||''}" aria-label="${t.l} expiry date" title="${t.l} expiry date">`):''}</div>${t.k==='ins'?insHTML(v):''}`}).join('')}</div>
       ${p?'':`<p class="note">First rotation (optional, add more later)</p><div class="btns"><label class="tog"><input type="checkbox" id="cre-wantrot" checked>Add a rotation now</label></div>${edRotFields(null)}`}`;
   } else {
     h=`<h3>${r?'Edit rotation':'New rotation'} · ${esc(p.name)}</h3>${edRotFields(r)}
@@ -1857,7 +1860,7 @@ window.roomWarnSave=before=>{if(!before||!(VIEW.role==='admin'||VIEW.role==='man
   if(nc.length)setTimeout(()=>toast(`Saved, but ${nc.map(c=>c.txt.replace('would be','is now')).join('; ')}. Change a room on Accommodation.`,9000),60)};
 
 /* ---------- training dates still to add ---------- */
-function trMissData(p){return TRAIN.filter(t=>{const v=(p.tr||{})[t.k];if(!v)return false;if(t.k==='ins')return !v.issued;return (t.exp&&!t.valid&&!v.exp)||(t.done&&!v.done)}).map(t=>t.l)}
+function trMissData(p){return TRAIN.filter(t=>{const v=(p.tr||{})[t.k];if(!v)return false;if(t.na&&(p.tr||{})[t.na])return false;if(t.k==='ins')return !v.issued;return (t.exp&&!t.valid&&!v.exp)||(t.done&&!v.done)}).map(t=>t.l)}
 let missOpen=false;
 function renderMiss(){const b=g('cr-miss');if(!b)return;if(!(VIEW.role==='admin'||VIEW.role==='manager')){b.innerHTML='';return}
   const l=rotaData().people.filter(p=>!p.na).map(p=>[p,trMissData(p)]).filter(x=>x[1].length).sort((x,y)=>x[0].no-y[0].no);
