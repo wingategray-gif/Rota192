@@ -742,7 +742,7 @@ const H2S = new Set();
 /* training each engineer can hold; those marked exp carry an expiry date */
 const TRAIN=[{k:'vca',l:'VCA',exp:1,crit:1,na:'vop'},{k:'vop',l:'VCA VOL',exp:1,crit:1},{k:'nam',l:'NAM Training'},{k:'h2s',l:'H2S',exp:1,crit:1},{k:'iso',l:'Safe isolation',na:'bs7909',done:1},{k:'bs7909',l:'BS7909',done:1},{k:'bs7671',l:'BS7671',done:1},{k:'hv',l:'HV Switching',done:1,exp:1,valid:3},{k:'ins',l:'Insurance',exp:1,crit:1},{k:'l3e',l:'Electrical L3'},{k:'l3m',l:'Mechanical L3'},{k:'fa',l:'First Aid',exp:1,na:'bst',alt:'efa'},{k:'sea',l:'Sea Survival',exp:1,na:'bst'},{k:'fire',l:'Fire Safety',exp:1,na:'bst'},{k:'med',l:'Medical',exp:1},{k:'bst',l:'BST',exp:1},{k:'efa',l:'EFA',exp:1},{k:'art',l:'ART',exp:1},{k:'huet',l:'HUET',exp:1}];
 /* sections, in this order: the list follows them everywhere (Home, Training tab, edit forms, the table) */
-const TR_SECT=[['Essential',['vca','vop','nam','ins']],['Electrical',['iso','bs7909','bs7671','hv','l3e']],['Mechanical',['l3m']],['Safety',['h2s','fa','fire']],['Offshore',['med','bst','sea','efa','art','huet']]];
+const TR_SECT=[['General',['vca','vop','nam','h2s','ins']],['Electrical',['iso','bs7909','bs7671','hv','l3e']],['Mechanical',['l3m']],['Offshore',['med','bst','sea','fire','fa','efa','art','huet']]];
 TRAIN.forEach(t=>{const g=TR_SECT.find(x=>x[1].includes(t.k));t.g=g?g[0]:'Other'});
 TRAIN.sort((a,b)=>{const o=t=>{const i=TR_SECT.findIndex(x=>x[0]===t.g);return (i<0?99:i)*100+(i<0?0:TR_SECT[i][1].indexOf(t.k))};return o(a)-o(b)});
 /* split a list of courses into [section, courses] in order */
