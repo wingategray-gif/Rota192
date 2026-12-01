@@ -462,7 +462,9 @@ body:not(.role-admin):not(.role-manager) .st-only{display:none!important}
 .cr-cols,.role-engineer .cr-row.lim,.role-viewer .cr-row.lim,.role-engineer .cr-row.cnt,.role-viewer .cr-row.cnt{display:none}
 .role-engineer .cr-cnt,.role-viewer .cr-cnt{background:var(--muted)}
 .ac-t{border-collapse:collapse;width:100%;max-width:520px;font-size:14px}.ac-t th,.ac-t td{padding:7px 10px;border-bottom:1px solid var(--line);text-align:center}.ac-t th:first-child,.ac-t td:first-child{text-align:left}.ac-t input{width:18px;height:18px}.ac-na{color:var(--muted)}
-body.role-manager:not(.ro) #cr-v-pp [data-cre="newPerson"],body.role-manager:not(.ro) .cr-newp [data-cre],body.role-manager:not(.ro) #cr-eng-btns{display:revert!important}
+/* managers add engineers and change rotations; only you can delete an engineer */
+body.role-manager:not(.ro) [data-cre],body.role-manager:not(.ro) .cr-edbtn,body.role-manager:not(.ro) #cr-eng-btns{display:revert!important}
+body:not(.role-admin) [data-cre].delp{display:none!important}
 /* view-only manager: sees everything, no controls that change anything (the database refuses them too) */
 .ro .cv-pick:not(.hv),.ro .idea .cv-pick,.ro div:has(>label>[data-iwin]),.ro #aw-panel .aw-f,.ro #aw-panel [data-awdel],.ro [data-mvadd],.ro [data-mvdel],.ro #vr-panel .btns,.ro #vr-panel .vr-f,.ro #pend-panel,.ro #inv-panel{display:none!important}
 .ro .cr-accsel,.ro .tg-m input{pointer-events:none;appearance:none;background:transparent;border-style:dashed}
@@ -1151,7 +1153,7 @@ function renderEdit(err){
       ${r&&/[-]|.W./.test(r.d.slice(1,-1)+'')?'<p class="note">Days off and mid-rotation travel days inside the dates are kept.</p>':''}`;
   }
   h+=(err?`<p class="err">${esc(err)}</p>`:'')+`<div class="btns"><button class="btn primary small" data-cre="save">Save</button><button class="btn small" data-cre="cancel">Cancel</button>
-    ${(ed.mode==='person'&&p)||r?`<button class="btn small warn" data-cre="del">${delArm?'Tap again to delete':(r?'Delete rotation':'Delete person')}</button>`:''}</div>`;
+    ${(ed.mode==='person'&&p)||r?`<button class="btn small warn${ed.mode==='person'?' delp':''}" data-cre="del">${delArm?'Tap again to delete':(r?'Delete rotation':'Delete person')}</button>`:''}</div>`;
   box.innerHTML=h;box.hidden=false;
 }
 function rotFromForm(old,se){

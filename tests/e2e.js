@@ -152,6 +152,12 @@ const wv=await user('waiter@example.com');await mg.reload();await mg.waitForTime
 const wid=sql("select user_id from members where email='waiter@example.com'");await mg.selectOption(`[data-pndl="${wid}"]`,'viewer');await mg.click(`[data-pndgo="${wid}"]`);await mg.waitForTimeout(1500);
 ok(sql("select role||'/'||coalesce(person_id,'none') from members where email='waiter@example.com'")==='viewer/none','manager lets someone in as a viewer');
 await mg.setViewportSize({width:390,height:900});await mg.waitForTimeout(200);ok(await mg.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'invite panel fits a phone');await (await mg.$('#inv-panel')).screenshot({path:(process.env.SHOTS||'/tmp')+'/inv.png'});await mg.setViewportSize({width:1100,height:900});
+// managers add engineers and change rotations, but can't delete an engineer
+await mg.reload();await mg.waitForTimeout(1500);await mg.click('[data-crv="pp"]');await mg.waitForTimeout(200);
+ok(await mg.$eval('[data-cre="newPerson"]',e=>e.offsetParent!==null),'manager sees Add person');
+const visE=await mg.$$eval('[data-cre="editRot"],[data-cre="editPerson"],[data-cre="newRot"]',e=>e.filter(x=>x.offsetParent!==null).length);ok(visE>0,'manager sees rotation edit buttons ('+visE+')');
+await (await mg.$$('[data-cre="editPerson"]')).find(Boolean).click().catch(()=>{});await mg.waitForTimeout(200);
+ok(!(await mg.$$eval('[data-cre="del"]',e=>e.some(x=>x.offsetParent!==null))),'manager has no Delete person');await mg.click('[data-cre="cancel"]').catch(()=>{});
 // a view-only manager sees what a manager sees but has nothing to change things with
 const vwm=B.rota.people.find(p=>p.name==='Steven Mennell');await own.click('[data-crv="set"]');
 await own.selectOption('#acct-panel select[aria-label="Level for steve.m@example.com"]','manager_view');await own.waitForTimeout(1500);
