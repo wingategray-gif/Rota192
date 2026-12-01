@@ -333,12 +333,12 @@ input.bad{border-color:var(--danger);outline-color:var(--danger)}
 .cr-row.lim{height:20px}
 .cr-limr{position:absolute;top:3px;height:14px;border:1px solid var(--line);border-top:0;border-radius:0 0 4px 4px;font:600 10.5px/12px var(--f-mono);color:var(--muted);padding-left:4px;white-space:nowrap;overflow:hidden}
 .cr-cnt{position:absolute;top:4px;height:16px;width:13px;border-radius:2px;font:600 9.5px/16px var(--f-mono);text-align:center;color:var(--surface);letter-spacing:-.04em}
-.cr-cols{position:absolute;top:0;bottom:0;left:204px;pointer-events:none;z-index:0}
+.cr-cols{position:absolute;top:0;bottom:0;left:var(--namew,204px);pointer-events:none;z-index:0}
 .cr-col{position:absolute;top:0;bottom:0;opacity:.32}
 .lv-g{background:var(--good)} .lv-a{background:var(--amber)} .lv-r{background:var(--bad)}
 .cr-row{display:flex;height:26px;border-top:1px solid var(--line)}
 .cr-row.hdr{height:22px;border-top:0}
-.cr-name{position:sticky;left:0;z-index:2;background:var(--surface);width:204px;flex:none;padding:0 8px 0 10px;display:flex;align-items:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:600;border-right:1px solid var(--line)}
+.cr-name{position:sticky;left:0;z-index:2;background:var(--surface);width:var(--namew,204px);flex:none;padding:0 6px 0 8px;box-sizing:border-box;display:flex;align-items:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:600;border-right:1px solid var(--line)}
 .cr-name i{font-style:normal;font-family:var(--f-mono);color:var(--muted);font-weight:400;font-size:10.5px;margin-right:6px;width:16px;text-align:right;flex:none}
 .cr-track{position:relative;flex:none}
 .cr-wk{position:absolute;top:0;bottom:0;border-left:1px solid var(--line)}
@@ -795,7 +795,9 @@ const trNA=(p,t)=>{if(!t.na)return false;if(trValid(p,t))return false;return trV
 const trAlt=(p,t)=>{if(!t.alt)return null;if(trValid(p,t))return null;const a=TRAIN.find(x=>x.k===t.alt);return trState(p,a)?a:null};
 const trTags=p=>{const h=TRAIN.map(t=>trTag(p,t)).join('');return h?`<span class="cr-trrow">${h}</span>`:''};
 const badge = p => {const st=trState(p,T_H2S);return st==='bad'?'<span class="cr-tag bad">H2S expired</span>':st?'<span class="cr-tag h2s" title="H2S trained">H2S</span>':''};
-const START = new Date(2026,9,1), DAYW = 15, NAMEW = 204;
+const START = new Date(2026,9,1), DAYW = 15, NAMEW = innerWidth<600?108:150;/* narrow name column so more of the rota shows */
+document.documentElement.style.setProperty('--namew',NAMEW+'px');
+const shortNm=n=>{const w=String(n).trim().split(/\s+/);return w.length>1?w[0][0]+' '+w.slice(1).join(' '):n};
 let N = 88, TODAY = 0;
 const todayRaw = () => { const n=new Date(); return Math.round((new Date(n.getFullYear(),n.getMonth(),n.getDate())-START)/864e5); };
 const MON = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
@@ -907,7 +909,7 @@ function renderTL(){
   /* engineers and viewers: only people with a rotation in the 3 months shown */
   const lw=lim(),rowsP=(VIEW.role==='engineer'||VIEW.role==='viewer')?active.filter(p=>p.rots.some(r=>r.s<=lw[1]&&r.e>=lw[0])):active;
   rowsP.forEach(p=>{
-    h+=`<div class="cr-row"${p.id===VIEW.pid?' style="background:var(--steel-soft)"':''}><div class="cr-name"${p.id===VIEW.pid?' style="background:var(--steel-soft)"':''} title="${esc(p.name)}${p.h2s?' · H2S':''}"><span class="cr-h2sdot${p.h2s?'':' none'}"></span><i>${p.no}</i>${esc(p.name)}</div><div class="cr-track" style="width:${W}px">${grid()}`;
+    h+=`<div class="cr-row"${p.id===VIEW.pid?' style="background:var(--steel-soft)"':''}><div class="cr-name"${p.id===VIEW.pid?' style="background:var(--steel-soft)"':''} title="${esc(p.name)}${p.h2s?' · H2S':''}"><span class="cr-h2sdot${p.h2s?'':' none'}"></span><i>${p.no}</i>${esc(NAMEW<120?shortNm(p.name):p.name)}</div><div class="cr-track" style="width:${W}px">${grid()}`;
     p.rots.forEach(r=>{
       let k=0;
       while(k<r.d.length){
