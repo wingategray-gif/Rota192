@@ -158,6 +158,10 @@ ok(await mg.$eval('[data-cre="newPerson"]',e=>e.offsetParent!==null),'manager se
 const visE=await mg.$$eval('[data-cre="editRot"],[data-cre="editPerson"],[data-cre="newRot"]',e=>e.filter(x=>x.offsetParent!==null).length);ok(visE>0,'manager sees rotation edit buttons ('+visE+')');
 await (await mg.$$('[data-cre="editPerson"]')).find(Boolean).click().catch(()=>{});await mg.waitForTimeout(200);
 ok(!(await mg.$$eval('[data-cre="del"]',e=>e.some(x=>x.offsetParent!==null))),'manager has no Delete person');await mg.click('[data-cre="cancel"]').catch(()=>{});
+// map locations for the house and hotels (Settings)
+await own.reload();await own.waitForTimeout(1500);await own.click('[data-crv="set"]');await own.fill('[data-map="house"]','52.2551, 6.1639');await own.press('[data-map="house"]','Tab');await own.waitForTimeout(1500);
+ok(/52.2551, 6.1639/.test(sql("select value::text from settings where key='maps'")),'house map location saved');
+ok(/google\.com\/maps\/search\/\?api=1&query=52\.2551%2C%206\.1639/.test(await own.$eval('#cr-maps a.btn',e=>e.href)),'Check link opens Google Maps at those coordinates');
 // a view-only manager sees what a manager sees but has nothing to change things with
 const vwm=B.rota.people.find(p=>p.name==='Steven Mennell');await own.click('[data-crv="set"]');
 await own.selectOption('#acct-panel select[aria-label="Level for steve.m@example.com"]','manager_view');await own.waitForTimeout(1500);

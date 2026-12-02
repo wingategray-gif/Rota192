@@ -375,6 +375,7 @@ input.bad{border-color:var(--danger);outline-color:var(--danger)}
 .cr-list .cr-trrow{flex:1 1 100%;margin-left:38px}
 .cr-train{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px}
 .cr-tr{display:flex;flex-direction:column;gap:4px;align-items:flex-start}
+.maplink{font-size:12.5px;font-weight:600;color:var(--steel);margin-left:6px;white-space:nowrap}
 .cr-tr{min-width:0;align-items:stretch!important}.cr-tr .tr-nn{display:none;font-size:13px;color:var(--muted)}.cr-tr.nn .tr-nn{display:block}.cr-tr.nn>:not(.tr-nn){display:none!important}.cr-tr *{max-width:100%;box-sizing:border-box}.cr-tr input:not([type=checkbox]),.cr-tr select{width:100%;min-width:0}.cr-tr label{min-width:0}.cr-tr .tog{width:100%;justify-content:flex-start;text-align:left}
 @media (max-width:640px){.cr-train{grid-template-columns:repeat(2,minmax(0,1fr))}#cr-myed{padding:0 0 10px!important}#cr-myed #hm-ed{border:0;background:none;box-shadow:none}}
 .tr-sec{grid-column:1/-1;margin:10px 0 0;font:600 12px var(--f-sans,inherit);letter-spacing:.08em;text-transform:uppercase;color:var(--steel)}
@@ -590,6 +591,7 @@ li.aw-clash{border-left:4px solid var(--bad);flex-wrap:wrap}.aw-cov{flex:1 1 100
           <div class="cr-panel cr-group"><div class="cr-accbar"><h3>Features</h3></div><div id="ft-list" style="padding:0 14px 14px;display:flex;flex-direction:column;gap:10px"></div></div>
           <div class="cr-panel cr-group"><div class="cr-accbar"><h3>Current hotel</h3><input id="cr-acc-hotel" aria-label="Current hotel" style="flex:1 1 220px;max-width:340px"></div>
             <div id="cr-hotels" style="padding:0 14px;display:flex;flex-direction:column;gap:8px"></div>
+            <div id="cr-maps"></div>
             <div class="btns" style="padding:10px 14px 0"><button class="btn small" data-hadd>+ Add hotel</button></div>
             <p class="cr-note" style="padding:10px 14px 14px">Each hotel is a choice on Accommodation and gets its own line under Who's where. House: 3 rooms. Flat: 1 room. Hotels take any number.</p></div>
           <div class="cr-panel cr-group" id="acct-panel"></div>
@@ -637,7 +639,9 @@ function normRota(v){if(!v||!Array.isArray(v.people))return null;
     ...(v.mgr&&v.mgr.hash?{mgr:{hash:String(v.mgr.hash),salt:String(v.mgr.salt||'')}}:{}),
     ...(v.targets&&typeof v.targets==="object"&&!Array.isArray(v.targets)?{targets:Object.keys(v.targets).filter(k=>/^\d{4}-\d{2}$/.test(k)).reduce((o,k)=>{const t=v.targets[k]||{},x={};
       ["min","max"].forEach(f=>{if(t[f]!==""&&t[f]!=null&&isFinite(+t[f]))x[f]=Math.max(0,Math.round(+t[f]))});if(Object.keys(x).length)o[k]=x;return o},{})}:{})}}
-function normAccom(v){v=clone(v||{});if(!v.assign||typeof v.assign!=="object"||Array.isArray(v.assign))v.assign={};if(!v.hotel)v.hotel="Holiday Inn Express Deventer";v.hotels=Array.isArray(v.hotels)?v.hotels.filter(h=>h&&h.id).map(h=>({id:String(h.id),name:String(h.name||"")})):[];return v}
+function normAccom(v){v=clone(v||{});if(!v.assign||typeof v.assign!=="object"||Array.isArray(v.assign))v.assign={};if(!v.hotel)v.hotel="Holiday Inn Express Deventer";v.hotels=Array.isArray(v.hotels)?v.hotels.filter(h=>h&&h.id).map(h=>({id:String(h.id),name:String(h.name||"")})):[];
+  /* map locations: GPS or address (or a Google Maps link) for house, flat and each hotel */
+  const m=v.maps&&typeof v.maps==="object"&&!Array.isArray(v.maps)?v.maps:{};v.maps={};Object.keys(m).forEach(k=>{if(typeof m[k]==="string"&&m[k].trim())v.maps[k]=m[k].trim().slice(0,300)});return v}
 function merge(base,over){if(!over||typeof over!=="object"||Array.isArray(base))return over??base;const o={...base};for(const k in over)o[k]=(base&&typeof base[k]==="object"&&!Array.isArray(base[k]))?merge(base[k],over[k]):over[k];return o}
 function saveLocal(){}
 const base={},timers={},inflight={};
@@ -664,7 +668,7 @@ function rowsOf(r,a){const T={};ORDER.forEach(t=>T[t]={});const owner={};
     if(p.tr&&Object.keys(p.tr).length)T.training[p.id]={person_id:p.id,tr:p.tr,self_at:p.trSelf||null};
     (p.away||[]).forEach(x=>{T.away[x.id]={id:x.id,person_id:p.id,s:+x.s,e:+x.e,note:x.note||""}})});
   Object.entries((a&&a.assign)||{}).forEach(([k,v])=>{if(owner[k])T.accom[k]={key:k,person_id:owner[k],data:v}});
-  if(a){T.settings.hotel={key:"hotel",value:a.hotel||""};T.settings.hotels={key:"hotels",value:a.hotels||[]}}
+  if(a){T.settings.hotel={key:"hotel",value:a.hotel||""};T.settings.hotels={key:"hotels",value:a.hotels||[]};T.settings.maps={key:"maps",value:a.maps||{}}}
   if(r){const f={...(r.feat||{})},w=!!f.ideaWin;delete f.ideaWin;
     if(r.targets)T.settings.targets={key:"targets",value:r.targets};
     if(r.access)T.settings.access={key:"access",value:r.access};
@@ -723,7 +727,7 @@ async function loadAll(){
     log:(D.log||[]).slice().reverse().map(l=>({id:l.id,t:l.at,who:l.who,what:l.what})),
     ...(S.targets?{targets:S.targets}:{}),...(S.access?{access:S.access}:{}),feat:{...(S.feat||{}),ideaWin:!!S.ideaWin}};
   R=normRota(rd)||{people:[]};
-  A=normAccom({assign:Object.fromEntries(D.accom.map(x=>[x.key,x.data])),hotel:S.hotel||"Holiday Inn Express Deventer",hotels:S.hotels||[]});
+  A=normAccom({assign:Object.fromEntries(D.accom.map(x=>[x.key,x.data])),hotel:S.hotel||"Holiday Inn Express Deventer",hotels:S.hotels||[],maps:S.maps||{}});
   if(D.members)SB.members=D.members;
   if(["owner","admin","manager"].includes(SB.role)&&typeof loadInvites==="function")await loadInvites();
   snap=rowsOf(R,A);if(window.histSnap)window.histSnap();return true}
@@ -974,6 +978,9 @@ g('cr-q').addEventListener('input',e=>renderPeople(e.target.value));
 const ROOMS=[{id:'h1',grp:'House',label:'House · Room 1 Dormer'},{id:'h2',grp:'House',label:'House · Room 2 En Suite'},{id:'h3',grp:'House',label:'House · Room 3'},{id:'flat',grp:'Flat',label:'Flat'}];
 const locOf=s=>((A.assign||{})[s.key]||{}).loc||'';
 /* the current hotel plus any extra hotels added under Settings */
+const mapKey=id=>{const rm=ROOMS.find(x=>x.id===id);return rm?rm.grp.toLowerCase():id};
+const mapUrl=v=>/^https:\/\//i.test(v)?v:'https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(v);
+const mapA=id=>{const v=(A.maps||{})[mapKey(id)];return v?` <a class="maplink" href="${esc(mapUrl(v))}" target="_blank" rel="noopener">Map</a>`:''};
 const HOTELS=()=>[{id:'hotel',name:A.hotel}].concat((A.hotels||[]).map(h=>({id:'hotel-'+h.id,name:h.name||'Extra hotel'})));
 const overlap=(x,y)=>x.a<y.l&&y.a<x.l;
 const takenBy=(s,id)=>takenOn(s,id,nightsOf(s.a,s.l).filter(n=>!mvOf(s).some(m=>m.a<=n&&n<m.l)));
@@ -1015,11 +1022,15 @@ function renderAccom(){
     +(unb.length?`<div class="cr-slot wide"><b style="color:var(--bad)">No room booked</b><span>${unb.map(s=>esc(s.p.name)).join(', ')}</span></div>`:'');
 }
 let hSig='',hDelArm='';
-function renderHotels(){const box=g('cr-hotels');if(!box)return;const sig=JSON.stringify([A.hotels,hDelArm]);if(sig===hSig)return;hSig=sig;
+function renderHotels(){renderMaps();const box=g('cr-hotels');if(!box)return;const sig=JSON.stringify([A.hotels,hDelArm]);if(sig===hSig)return;hSig=sig;
   const used=id=>Object.values(A.assign||{}).filter(x=>x&&x.loc===id).length;
   box.innerHTML=(A.hotels||[]).map(h=>{const n=used('hotel-'+h.id);return `<div class="cr-accbar" style="padding:0"><span class="lbl" style="flex:none">Extra hotel</span>
     <input id="hx-${h.id}" data-hid="${h.id}" value="${esc(h.name)}" placeholder="Hotel name" aria-label="Extra hotel name" style="flex:1 1 200px;max-width:340px">
     <button class="btn small warn" data-hdel="${h.id}">${hDelArm===h.id?(n?`Tap again: ${n} booking${n>1?'s go':' goes'} back to not booked`:'Tap again to remove'):'Remove'}</button></div>`}).join('');}
+let mSig='';function renderMaps(){const box=g('cr-maps');if(!box)return;const places=[['house','House'],['flat','Flat']].concat(HOTELS().map(h=>[h.id,h.name||'Hotel']));
+  const sig=JSON.stringify([places,A.maps]);if(sig===mSig)return;mSig=sig;
+  box.innerHTML=`<h3 style="border-top:1px solid var(--line);margin-top:14px">Map locations</h3><p class="cr-note" style="padding:0 14px 8px">Type GPS (like 52.2551, 6.1639), an address, or paste a Google Maps link. Engineers get a Map button next to where they're staying.</p>
+  <div style="padding:0 14px 14px;display:flex;flex-direction:column;gap:8px">${places.map(([k,n])=>{const v=(A.maps||{})[k]||'';return `<div class="cr-accbar" style="padding:0;flex-wrap:wrap"><span class="lbl" style="flex:0 0 130px;min-width:0;overflow:hidden;text-overflow:ellipsis">${esc(n)}</span><input data-map="${esc(k)}" value="${esc(v)}" placeholder="GPS or address" aria-label="Map location for ${esc(n)}" style="flex:1 1 200px;max-width:340px">${v?`<a class="btn small" href="${esc(mapUrl(v))}" target="_blank" rel="noopener">Check</a>`:''}</div>`}).join('')}</div>`}
 window.renderAccom=renderAccom;
 g('cr-v-acc').addEventListener('change',e=>{const t=e.target;
   if(t.dataset.key){if(!(VIEW.role==='admin'||VIEW.role==='manager'))return;const a=clone(A.assign||{});if(t.value)a[t.dataset.key]={...(a[t.dataset.key]||{}),loc:t.value};else delete a[t.dataset.key];A.assign=a;saveA();renderAccom();return}
@@ -1028,6 +1039,7 @@ g('cr-v-acc').addEventListener('change',e=>{const t=e.target;
 g('cr-v-set').addEventListener('change',e=>{const t=e.target;
   if(t.id==='cr-acc-hotel'){A.hotel=t.value.trim()||'Holiday Inn Express Deventer';saveA();renderAccom()}
   if(t.dataset.hid){A.hotels=(A.hotels||[]).map(h=>h.id===t.dataset.hid?{...h,name:t.value.trim()}:h);saveA();hSig='';renderAccom()}
+  if(t.dataset.map){const m={...(A.maps||{})},v=t.value.trim().slice(0,300);if(v)m[t.dataset.map]=v;else delete m[t.dataset.map];A.maps=m;saveA();mSig='';renderMaps();toast(v?'Map location saved':'Map location removed')}
 });
 g('cr-v-set').addEventListener('click',e=>{
   if(e.target.closest('[data-hadd]')){const id=Math.random().toString(36).slice(2,8);A.hotels=[...(A.hotels||[]),{id,name:''}];saveA();hDelArm='';renderAccom();const i=g('hx-'+id);if(i)i.focus();return}
@@ -1062,7 +1074,7 @@ function renderHome(){const box=g('hm-me');if(!box)return;const p=VIEW.role!=='v
   const due=TRAIN.map(t=>({t,st:trState(p,t)})).filter(x=>(x.st==='bad'||x.st==='warn')&&!trNA(p,x.t)&&!trAlt(p,x.t));
   const held=TRAIN.filter(t=>trValid(p,t));
   const myStays=stays.filter(s=>s.p.id===p.id&&s.l>=TODAY).sort((x,y)=>x.a-y.a);
-  const stLi=s=>`<li><span class="nm">${esc(lab(locOf(s)))}${mvOf(s).filter(m=>m.l>TODAY).sort((x,y)=>x.a-y.a).map(m=>`<small class="acc-hm">Moving: ${m.l-m.a} night${m.l-m.a>1?'s':''} at ${esc(lab(m.loc))} from ${fmt(m.a)}, back ${fmt(m.l)}</small>`).join('')}</span><span class="meta">${s.a<=TODAY?'Staying now':'Arrives '+fmt(s.a)} · leaves ${fmt(s.l)}</span></li>`;
+  const stLi=s=>`<li><span class="nm">${esc(lab(locOf(s)))}${mapA(locOf(s))}${mvOf(s).filter(m=>m.l>TODAY).sort((x,y)=>x.a-y.a).map(m=>`<small class="acc-hm">Moving: ${m.l-m.a} night${m.l-m.a>1?'s':''} at ${esc(lab(m.loc))}${mapA(m.loc)} from ${fmt(m.a)}, back ${fmt(m.l)}</small>`).join('')}</span><span class="meta">${s.a<=TODAY?'Staying now':'Arrives '+fmt(s.a)} · leaves ${fmt(s.l)}</span></li>`;
   box.innerHTML=`<div class="cr-panel cr-group"><h3>${p.no} ${esc(p.name)}</h3><p class="cr-note" style="padding:0 14px 12px;font-size:16px;color:var(--ink);font-weight:600">${head}</p></div>
     ${homeOffers(p)}<div class="cr-panel cr-group"><h3>My rotations</h3>${rs.length?(()=>{const first=now||next,later=rs.filter(r=>r.s>TODAY&&r!==first),past=rs.filter(r=>r.e<TODAY);
       const dd=(n,lbl,list)=>n?`<details class="cr-more" style="border-top:1px solid var(--line)"><summary style="padding:10px 14px">${n} ${lbl}${n>1?'s':''}</summary><ul class="cr-list">${list.map(rLi).join('')}</ul></details>`:'';
@@ -1743,7 +1755,7 @@ function rotaChanges(o,n,oA,nA){const L=[],pm=a=>new Map(((a&&a.people)||[]).map
   FEATS.forEach(([k,nm])=>{const a=!!(((o&&o.feat)||{})[k]??FEAT_DEF[k]),b=!!(((n&&n.feat)||{})[k]??FEAT_DEF[k]);if(a!==b)L.push(`Turned ${b?'on':'off'}: ${nm}`)});
   if(oA&&nA){const oa=oA.assign||{},na=nA.assign||{};[...new Set([...Object.keys(oa),...Object.keys(na)])].forEach(k=>{const x=(oa[k]||{}).loc||'',y=(na[k]||{}).loc||'',xm=stab((oa[k]||{}).mv||[]),ym=stab((na[k]||{}).mv||[]);if(x===y&&xm===ym)return;
       let who='',r=null;arr(n,'people').forEach(p=>(p.rots||[]).forEach(z=>{if(z.id===k){who=p.name;r=z}}));const nm=(na[k]||{}).mv||[];L.push(`Accommodation for ${who||'a stay'}${r?' from '+fmtS(r.s):''}: ${roomLab(y)}${xm!==ym?(nm.length?' · different nights: '+nm.map(m=>`${m.l-m.a} night${m.l-m.a>1?'s':''} from ${fmtS(m.a)} at ${roomLab(m.loc)}`).join(', '):' · different nights removed'):''}`)});
-    if(oA.hotel!==nA.hotel)L.push(`Current hotel changed to ${nA.hotel}`);if(stab(oA.hotels||[])!==stab(nA.hotels||[]))L.push('Changed the extra hotels')}
+    if(oA.hotel!==nA.hotel)L.push(`Current hotel changed to ${nA.hotel}`);if(stab(oA.hotels||[])!==stab(nA.hotels||[]))L.push('Changed the extra hotels');if(stab(oA.maps||{})!==stab(nA.maps||{}))L.push('Changed the map locations')}
   return L}
 let histR=null,histA=null,histN=50;
 window.histSnap=()=>{histR=clone(rotaData());histA=clone(A)};window.histBefore=()=>histR;
