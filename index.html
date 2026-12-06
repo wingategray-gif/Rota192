@@ -951,7 +951,8 @@ function renderTL(){
 
 function renderPeople(q=''){
   q=q.trim().toLowerCase();
-  const all=DATA.filter(p=>!q||p.name.toLowerCase().includes(q)||String(p.no)===q).map(p=>({...p,rots:p.rots.filter(r=>r.e>=TODAY)}));
+  const all=DATA.filter(p=>!q||p.name.toLowerCase().includes(q)||String(p.no)===q).map(p=>{/* the last finished rotation (within 4 weeks) stays editable, e.g. an extension that was forgotten */
+    const last=p.rots.filter(r=>r.e<TODAY&&r.e>=TODAY-28).sort((a,b)=>b.e-a.e)[0];return {...p,rots:p.rots.filter(r=>r.e>=TODAY||r===last)}});
   const list=all.filter(p=>p.rots.length),idle=all.filter(p=>!p.rots.length&&!p.na),gone=all.filter(p=>!p.rots.length&&p.na);
   g('cr-people').innerHTML = list.map(p=>{
     const tot=p.rots.reduce((a,r)=>a+r.work,0);
@@ -962,7 +963,8 @@ function renderPeople(q=''){
       r.mid.forEach(m=>bits.push(`travel ${fmt(m)}`));
       if(r.home!=null) bits.push(`home ${fmt(r.home)}`);
       if(r.note) bits.push(esc(r.note));
-      return `<div class="cr-rot ed${now?' now':''}"><span class="when">${before?'Before 1 Oct':fmtS(r.s)} → ${fmtS(r.e)}</span><span class="len">${r.work} days on site${before?'+':''}</span><span class="sub">${bits.join(' · ')}${r.loc?`<span class="cr-tag">${esc(r.loc)}</span>`:''}${now?'<span class="cr-tag t">Now</span>':''}</span><button class="cr-edbtn" data-cre="editRot" data-pid="${p.id}" data-rid="${r.id}">Edit</button></div>`;
+      const done=r.e<TODAY;
+      return `<div class="cr-rot ed${now?' now':''}"${done?' style="opacity:.7"':''}><span class="when">${before?'Before 1 Oct':fmtS(r.s)} → ${fmtS(r.e)}</span><span class="len">${r.work} days on site${before?'+':''}</span><span class="sub">${bits.join(' · ')}${r.loc?`<span class="cr-tag">${esc(r.loc)}</span>`:''}${now?'<span class="cr-tag t">Now</span>':''}${done?'<span class="cr-tag">Finished</span>':''}</span><button class="cr-edbtn" data-cre="editRot" data-pid="${p.id}" data-rid="${r.id}">Edit</button></div>`;
     });
     const shown=rows.slice(0,2).join(''),more=rows.slice(2);
     const later=more.length?`<details class="cr-more"><summary>${more.length} later rotation${more.length>1?'s':''}</summary><div class="cr-more-list">${more.join('')}</div></details>`:'';
@@ -1191,7 +1193,9 @@ function addRots(p){
     const c=clash({rots:p.rots.concat(add)},f.r);if(c)return `${fmtS(f.r.s)} – ${fmtS(f.r.e)} overlaps ${p.name}'s rotation ${fmtS(c.s)} – ${fmtS(c.e)}.`;add.push(f.r)}
   p.rots.push(...add);
 }
-function clash(p,r){return p.rots.find(x=>x.id!==r.id&&x.s<=r.e&&r.s<=x.e)}
+function clash(p,r){return p.rots.find(x=>{if(x.id===r.id||!(x.s<=r.e&&r.s<=x.e))return false;
+  /* sharing only travel days is fine: flying from one job straight to the next (e.g. Aruba to site) */
+  for(let j=Math.max(x.s,r.s);j<=Math.min(x.e,r.e);j++)if(x.d[j-x.s]!=='W'||r.d[j-r.s]!=='W')return true;return false})}
 function saveEdit(){
   const rd=clone(rotaData());let p=ed.pid?findP(rd,ed.pid):null;
   if(ed.mode==='person'){
