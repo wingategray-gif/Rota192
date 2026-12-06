@@ -77,7 +77,7 @@ const X0=await mg.evaluate(()=>window.__today()+150);
 await mg.evaluate(X0=>window.__addOffers([{t:'casual',pid:SB.members.length?R.people.find(p=>p.name==='Craig Allen').id:'',X0,len:14}]),X0);await mg.waitForTimeout(1500);
 const OQ=`from offers where person_id='${craig.id}' and (data->>'X0')::int=${X0}`;const od=sql(`select data->>'text' ${OQ}`);console.log('offer:',od);ok(!!sql(`select data->'result' ${OQ}`),'offer carries its rota change');
 await eng.reload();await eng.waitForTimeout(1500);const oa=await eng.$('[data-oa]');ok(!!oa,'engineer sees offer');
-if(oa){await oa.click();await eng.waitForTimeout(1500);console.log('accept:',await toast(eng));ok(sql(`select count(*) from rotations where person_id='${craig.id}' and s=${X0}`)==='1','accepting puts it on the rota');
+if(oa){await oa.click();await eng.waitForTimeout(1500);console.log('accept:',await toast(eng));ok(sql(`select count(*) from rotations where person_id='${craig.id}' and s=${X0} and e=${X0+13}`)==='1','accepting puts it on the rota');
   ok(sql(`select status ${OQ}`)==='accepted','offer marked accepted')}
 // manager moves accommodation; engineer sees own only
 await mg.click('[data-crv="acc"]');const as=await mg.$('.cr-accsel');ok(await as.evaluate(e=>getComputedStyle(e).pointerEvents!=='none'),'manager can change rooms');
