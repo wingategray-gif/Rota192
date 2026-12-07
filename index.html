@@ -1849,6 +1849,14 @@ function roomClashes(rd){const list=[];(rd.people||[]).forEach(p=>(p.rots||[]).f
 /* ---------- a different place for some nights of a stay (hotel full, a room free for a night...) ---------- */
 let mvOpen='';
 const placeLab=id=>{const rm=ROOMS.find(x=>x.id===id);if(rm)return rm.label;const h=HOTELS().find(x=>x.id===id);return h?h.name:id};
+/* where they can move to: house and flat rooms someone else has on any of those nights are greyed out, with who has them */
+function mvOpts(s,a0,l0,sel){const ns=nightsOf(a0,l0),cur=locOf(s);
+  return ROOMS.map(rm=>{const t=takenOn(s,rm.id,ns),off=rm.id===cur||!!t;return `<option value="${rm.id}"${off?' disabled':''}${rm.id===sel&&!off?' selected':''}>${rm.label}${t?` (${esc(t.p.name)})`:rm.id===cur?' (now)':''}</option>`})
+    .concat(HOTELS().map(h=>`<option value="${h.id}"${h.id===cur?' disabled':''}${h.id===sel?' selected':''}>${esc(h.name)}${h.id===cur?' (now)':''}</option>`)).join('')}
+document.addEventListener('change',e=>{const f=e.target.closest&&e.target.closest('[data-mvf]');if(!f||!e.target.matches('[data-mv="a"],[data-mv="n"]'))return;
+  const s=stays.find(x=>x.key===f.dataset.mvf);if(!s)return;const av=f.querySelector('[data-mv="a"]').value,nv=f.querySelector('[data-mv="n"]').value;if(!av)return;
+  const a0=idxOf(av),l0=nv==='rest'?s.l:a0+(+nv),sel=f.querySelector('[data-mv="loc"]');const keep=sel.value;sel.innerHTML=mvOpts(s,a0,l0,keep);
+  if(sel.selectedOptions[0]&&sel.selectedOptions[0].disabled){const o=[...sel.options].find(x=>!x.disabled);if(o)sel.value=o.value}});
 function mvHTML(s){const ms=mvOf(s).filter(m=>m.l>TODAY).sort((x,y)=>x.a-y.a),admin=VIEW.role==='admin'||VIEW.role==='manager';
   const list=ms.map(m=>{const t=ROOMS.some(rm=>rm.id===m.loc)&&takenOn(s,m.loc,nightsOf(m.a,m.l));return `<div class="acc-mv${t?' bad':''}"><span>↳ ${m.rest?`From ${fmtS(m.a)} for the rest of the stay`:`${m.l-m.a} night${m.l-m.a>1?'s':''} from ${fmtS(m.a)}`}: <b>${esc(placeLab(m.loc))}</b>${m.rest?'':` (back ${fmtS(m.l)})`}${t?` · clash with ${esc(t.p.name)}`:''}</span>${admin?`<button class="btn small" data-mvdel="${s.key}|${m.id}">Remove</button>`:''}</div>`}).join('');
   if(!admin)return list;
@@ -1857,7 +1865,7 @@ function mvHTML(s){const ms=mvOf(s).filter(m=>m.l>TODAY).sort((x,y)=>x.a-y.a),ad
   const places=ROOMS.map(rm=>[rm.id,rm.label]).concat(HOTELS().map(h=>[h.id,h.name]));
   return list+`<div class="cv-pick acc-mvf" data-mvf="${s.key}"><label class="aw-d"><span class="sub">First night</span><input type="date" data-mv="a" value="${isoOf(first)}" min="${isoOf(first)}" max="${isoOf(s.l-1)}"></label>
     <label class="aw-d"><span class="sub">Nights</span><select data-mv="n">${Array.from({length:Math.min(max,28)},(_,k)=>`<option value="${k+1}">${k+1}</option>`).join('')}<option value="rest">Rest of the stay</option></select></label>
-    <select data-mv="loc" aria-label="Where">${places.map(([id,n])=>`<option value="${id}"${id===locOf(s)?' disabled':''}>${esc(n)}</option>`).join('')}</select>
+    <select data-mv="loc" aria-label="Where">${mvOpts(s,first,first+1,'')}</select>
     <button class="btn small primary" data-mvsave>Save</button><button class="btn small" data-mvcancel>Cancel</button></div>`}
 document.addEventListener('click',e=>{const t=e.target.closest&&e.target.closest('[data-mvadd],[data-mvsave],[data-mvcancel],[data-mvdel]');if(!t||!(VIEW.role==='admin'||VIEW.role==='manager'))return;
   if(t.dataset.mvadd!=null){mvOpen=t.dataset.mvadd;renderAccom();return}
