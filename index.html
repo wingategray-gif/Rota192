@@ -1076,7 +1076,7 @@ function renderHome(){const box=g('hm-me');if(!box)return;const p=VIEW.role!=='v
   const due=TRAIN.map(t=>({t,st:trState(p,t)})).filter(x=>(x.st==='bad'||x.st==='warn')&&!trNA(p,x.t)&&!trAlt(p,x.t));
   const held=TRAIN.filter(t=>trValid(p,t));
   const myStays=stays.filter(s=>s.p.id===p.id&&s.l>=TODAY).sort((x,y)=>x.a-y.a);
-  const stLi=s=>`<li><span class="nm">${esc(lab(locOf(s)))}${mapA(locOf(s))}${mvOf(s).filter(m=>m.l>TODAY).sort((x,y)=>x.a-y.a).map(m=>`<small class="acc-hm">Moving: ${m.l-m.a} night${m.l-m.a>1?'s':''} at ${esc(lab(m.loc))}${mapA(m.loc)} from ${fmt(m.a)}, back ${fmt(m.l)}</small>`).join('')}</span><span class="meta">${s.a<=TODAY?'Staying now':'Arrives '+fmt(s.a)} · leaves ${fmt(s.l)}</span></li>`;
+  const stLi=s=>`<li><span class="nm">${esc(lab(locOf(s)))}${mapA(locOf(s))}${mvOf(s).filter(m=>m.l>TODAY).sort((x,y)=>x.a-y.a).map(m=>`<small class="acc-hm">${m.rest?`Moving to ${esc(lab(m.loc))}${mapA(m.loc)} from ${fmt(m.a)} for the rest of your stay`:`Moving: ${m.l-m.a} night${m.l-m.a>1?'s':''} at ${esc(lab(m.loc))}${mapA(m.loc)} from ${fmt(m.a)}, back ${fmt(m.l)}`}</small>`).join('')}</span><span class="meta">${s.a<=TODAY?'Staying now':'Arrives '+fmt(s.a)} · leaves ${fmt(s.l)}</span></li>`;
   box.innerHTML=`<div class="cr-panel cr-group"><h3>${p.no} ${esc(p.name)}</h3><p class="cr-note" style="padding:0 14px 12px;font-size:16px;color:var(--ink);font-weight:600">${head}</p></div>
     ${homeOffers(p)}<div class="cr-panel cr-group"><h3>My rotations</h3>${rs.length?(()=>{const first=now||next,later=rs.filter(r=>r.s>TODAY&&r!==first),past=rs.filter(r=>r.e<TODAY);
       const dd=(n,lbl,list)=>n?`<details class="cr-more" style="border-top:1px solid var(--line)"><summary style="padding:10px 14px">${n} ${lbl}${n>1?'s':''}</summary><ul class="cr-list">${list.map(rLi).join('')}</ul></details>`:'';
@@ -1831,8 +1831,9 @@ document.addEventListener('change',e=>{const t=e.target;if(!t.dataset||!t.datase
   const rd=clone(rotaData());rd.feat={...(rd.feat||{}),[t.dataset.ft]:t.checked};R=rd;saveR();renderAll();toast(`${FEATS.find(f=>f[0]===t.dataset.ft)[1]} turned ${t.checked?'on':'off'}`)});
 /* ---------- rooms: spot a booking that a rotation change would double up ---------- */
 /* where someone sleeps on night n: a move for those nights, otherwise their main booking */
-function locAt(key,n){const x=(A.assign||{})[key]||{},m=(x.mv||[]).find(m=>m.a<=n&&n<m.l);return m?m.loc:(x.loc||'')}
-function mvOf(s){return ((A.assign||{})[s.key]||{}).mv||[]}
+function locAt(key,n){const x=(A.assign||{})[key]||{},m=(x.mv||[]).find(m=>m.a<=n&&(n<m.l||m.rest));return m?m.loc:(x.loc||'')}
+/* a move "for the rest of the stay" (rest) runs to whenever the stay ends, even if the rotation is extended */
+function mvOf(s){return (((A.assign||{})[s.key]||{}).mv||[]).map(m=>m.rest?{...m,l:s.l}:m)}
 function locOn(s,n){return locAt(s.key,n)}
 /* any two people in the same room on the same night, from tonight on */
 function clashesIn(list){const seen={};list.forEach(s=>{for(let n=Math.max(s.a,TODAY);n<s.l;n++){const v=locAt(s.key,n);if(!ROOMS.some(rm=>rm.id===v))continue;(seen[v+'|'+n]=seen[v+'|'+n]||[]).push(s)}});
@@ -1849,13 +1850,13 @@ function roomClashes(rd){const list=[];(rd.people||[]).forEach(p=>(p.rots||[]).f
 let mvOpen='';
 const placeLab=id=>{const rm=ROOMS.find(x=>x.id===id);if(rm)return rm.label;const h=HOTELS().find(x=>x.id===id);return h?h.name:id};
 function mvHTML(s){const ms=mvOf(s).filter(m=>m.l>TODAY).sort((x,y)=>x.a-y.a),admin=VIEW.role==='admin'||VIEW.role==='manager';
-  const list=ms.map(m=>{const t=ROOMS.some(rm=>rm.id===m.loc)&&takenOn(s,m.loc,nightsOf(m.a,m.l));return `<div class="acc-mv${t?' bad':''}"><span>↳ ${m.l-m.a} night${m.l-m.a>1?'s':''} from ${fmtS(m.a)}: <b>${esc(placeLab(m.loc))}</b> (back ${fmtS(m.l)})${t?` · clash with ${esc(t.p.name)}`:''}</span>${admin?`<button class="btn small" data-mvdel="${s.key}|${m.id}">Remove</button>`:''}</div>`}).join('');
+  const list=ms.map(m=>{const t=ROOMS.some(rm=>rm.id===m.loc)&&takenOn(s,m.loc,nightsOf(m.a,m.l));return `<div class="acc-mv${t?' bad':''}"><span>↳ ${m.rest?`From ${fmtS(m.a)} for the rest of the stay`:`${m.l-m.a} night${m.l-m.a>1?'s':''} from ${fmtS(m.a)}`}: <b>${esc(placeLab(m.loc))}</b>${m.rest?'':` (back ${fmtS(m.l)})`}${t?` · clash with ${esc(t.p.name)}`:''}</span>${admin?`<button class="btn small" data-mvdel="${s.key}|${m.id}">Remove</button>`:''}</div>`}).join('');
   if(!admin)return list;
-  if(mvOpen!==s.key)return list+`<button class="btn small acc-mvbtn" data-mvadd="${s.key}">+ Different place for some nights</button>`;
+  if(mvOpen!==s.key)return list+`<button class="btn small acc-mvbtn" data-mvadd="${s.key}">+ Move (some nights or the rest of the stay)</button>`;
   const first=Math.max(s.a,TODAY),max=s.l-first;
   const places=ROOMS.map(rm=>[rm.id,rm.label]).concat(HOTELS().map(h=>[h.id,h.name]));
   return list+`<div class="cv-pick acc-mvf" data-mvf="${s.key}"><label class="aw-d"><span class="sub">First night</span><input type="date" data-mv="a" value="${isoOf(first)}" min="${isoOf(first)}" max="${isoOf(s.l-1)}"></label>
-    <label class="aw-d"><span class="sub">Nights</span><select data-mv="n">${Array.from({length:Math.min(max,28)},(_,k)=>`<option value="${k+1}">${k+1}</option>`).join('')}</select></label>
+    <label class="aw-d"><span class="sub">Nights</span><select data-mv="n">${Array.from({length:Math.min(max,28)},(_,k)=>`<option value="${k+1}">${k+1}</option>`).join('')}<option value="rest">Rest of the stay</option></select></label>
     <select data-mv="loc" aria-label="Where">${places.map(([id,n])=>`<option value="${id}"${id===locOf(s)?' disabled':''}>${esc(n)}</option>`).join('')}</select>
     <button class="btn small primary" data-mvsave>Save</button><button class="btn small" data-mvcancel>Cancel</button></div>`}
 document.addEventListener('click',e=>{const t=e.target.closest&&e.target.closest('[data-mvadd],[data-mvsave],[data-mvcancel],[data-mvdel]');if(!t||!(VIEW.role==='admin'||VIEW.role==='manager'))return;
@@ -1863,12 +1864,13 @@ document.addEventListener('click',e=>{const t=e.target.closest&&e.target.closest
   if(t.dataset.mvcancel!=null){mvOpen='';renderAccom();return}
   if(t.dataset.mvdel){const [key,id]=t.dataset.mvdel.split('|');const a=clone(A.assign||{});if(a[key]){a[key].mv=(a[key].mv||[]).filter(m=>m.id!==id);if(!a[key].mv.length)delete a[key].mv}A.assign=a;saveA();renderAccom();toast('Removed');return}
   const f=t.closest('[data-mvf]'),key=f.dataset.mvf,s=stays.find(x=>x.key===key);if(!s)return;
-  const av=f.querySelector('[data-mv="a"]').value,n=+f.querySelector('[data-mv="n"]').value,loc=f.querySelector('[data-mv="loc"]').value;
-  if(!av){toast('Choose the first night');return}const a0=idxOf(av),l0=a0+n;
+  const av=f.querySelector('[data-mv="a"]').value,nv=f.querySelector('[data-mv="n"]').value,rest=nv==='rest',loc=f.querySelector('[data-mv="loc"]').value;
+  if(!av){toast('Choose the first night');return}const a0=idxOf(av),l0=rest?s.l:a0+(+nv),n=l0-a0;if(n<1){toast('Choose a first night before they leave');return}
   if(a0<s.a||l0>s.l){toast(`Those nights run past their stay (${fmtS(s.a)} – ${fmtS(s.l)})`);return}
   if(ROOMS.some(rm=>rm.id===loc)){const o=takenOn(s,loc,nightsOf(a0,l0));if(o){toast(`${placeLab(loc)} is taken by ${o.p.name} on some of those nights`);return}}
-  const a=clone(A.assign||{}),x=a[key]=a[key]||{};x.mv=(x.mv||[]).filter(m=>m.l<=a0||m.a>=l0);if(loc!==x.loc)x.mv.push({id:uid(),a:a0,l:l0,loc});if(!x.mv.length)delete x.mv;
-  A.assign=a;mvOpen='';saveA();renderAccom();toast(`Saved: ${placeLab(loc)} for ${n} night${n>1?'s':''} from ${fmtS(a0)}`)});
+  const a=clone(A.assign||{}),x=a[key]=a[key]||{};x.mv=(x.mv||[]).filter(m=>(m.rest?false:m.l<=a0)||m.a>=l0).map(m=>m.rest&&m.a<a0?{...m,rest:undefined,l:a0}:m);if(loc!==x.loc)x.mv.push(rest?{id:uid(),a:a0,l:l0,loc,rest:true}:{id:uid(),a:a0,l:l0,loc});
+  x.mv=x.mv.map(m=>{if(m.rest===undefined)delete m.rest;return m});if(!x.mv.length)delete x.mv;
+  A.assign=a;mvOpen='';saveA();renderAccom();toast(rest?`Saved: ${placeLab(loc)} from ${fmtS(a0)} for the rest of the stay`:`Saved: ${placeLab(loc)} for ${n} night${n>1?'s':''} from ${fmtS(a0)}`)});
 const newClashes=(before,after)=>{const k=new Set(roomClashes(before).map(c=>c.key));return roomClashes(after).filter(c=>!k.has(c.key))};
 let roomArm='',roomArmT=0;
 /* before an offer goes out: warn, and send only if the same button is pressed again */
